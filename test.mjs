@@ -412,16 +412,16 @@ test('groupTurnsIntoRailNodes keeps single-turn past day as dot and splits heavy
   );
 });
 
-test('computePillHeight returns a fixed restrained 2x height regardless of turn count', () => {
+test('computePillHeight returns a fixed restrained 3.5px height regardless of turn count', () => {
   const h2 = mod.computePillHeight(2);
   const h6 = mod.computePillHeight(6);
   const h17 = mod.computePillHeight(17);
   const h50 = mod.computePillHeight(50);
-  assert.equal(h2, 4);
-  assert.equal(h6, 4);
-  assert.equal(h17, 4);
-  assert.equal(h50, 4);
-  assert.equal(mod.computePillHeight(10, { pillHeight: 5 }), 5);
+  assert.equal(h2, 3.5);
+  assert.equal(h6, 3.5);
+  assert.equal(h17, 3.5);
+  assert.equal(h50, 3.5);
+  assert.equal(mod.computePillHeight(10, { pillHeight: 4.5 }), 4.5);
 });
 
 test('pickGroupTitle prefers substantive prompt over bare slash command', () => {

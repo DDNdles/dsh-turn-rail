@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
       minGroupSize: 2,
       recentUnfoldedCount: 3,
       maxLatestDayUnfolded: 5,
-      pillHeight: 4,
+      pillHeight: 3.5,
       prefetchUnloadedTimes: true,
     });
 
@@ -122,9 +122,15 @@ window.__ModuleLoader__.load({
       return Math.max(min, Math.min(max, n));
     }
 
+    function clampFloat(value, min, max, fallback) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+      const n = Math.round(value * 10) / 10;
+      return Math.max(min, Math.min(max, n));
+    }
+
     function sanitizeSettings(raw) {
       const src = raw && typeof raw === 'object' ? raw : {};
-      const pillHeight = clampInt(src.pillHeight, 3, 12, DEFAULT_SETTINGS.pillHeight);
+      const pillHeight = clampFloat(src.pillHeight, 2.5, 12, DEFAULT_SETTINGS.pillHeight);
       const recentUnfoldedCount = clampInt(
         src.recentUnfoldedCount,
         0,
@@ -304,7 +310,7 @@ window.__ModuleLoader__.load({
 
     function computePillHeight(_count, settings) {
       const cfg = settings ?? DEFAULT_SETTINGS;
-      return clampInt(cfg.pillHeight, 3, 12, DEFAULT_SETTINGS.pillHeight);
+      return clampFloat(cfg.pillHeight, 2.5, 12, DEFAULT_SETTINGS.pillHeight);
     }
 
     function makeTurnNode(item, index, total, time) {
@@ -798,9 +804,9 @@ window.__ModuleLoader__.load({
   height: 10px;
 }
 
-/* Merged day bar: fixed 2x vertical height with matching 8px visual gap */
+/* Merged day bar: fixed 3.5px vertical height with matching 8px visual gap */
 .dtr-pill {
-  height: 12px;
+  height: 11.5px;
 }
 
 .dtr-glyph {
@@ -816,7 +822,7 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-pill .dtr-glyph {
-  height: 4px;
+  height: 3.5px;
 }
 
 /* Ordered before hover/active so those states keep their stronger bar. */

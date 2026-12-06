@@ -322,8 +322,7 @@ test('sanitizeSettings clamps bounds and preserves defaults', () => {
     minGroupSize: 99,
     recentUnfoldedCount: 10,
     maxLatestDayUnfolded: 4,
-    pillMinHeight: 30,
-    pillMaxHeight: 20,
+    pillHeight: 30,
     prefetchUnloadedTimes: false,
   });
   assert.equal(clamped.enabled, false);
@@ -331,8 +330,7 @@ test('sanitizeSettings clamps bounds and preserves defaults', () => {
   assert.equal(clamped.minGroupSize, 20);
   assert.equal(clamped.recentUnfoldedCount, 10);
   assert.equal(clamped.maxLatestDayUnfolded, 10);
-  assert.equal(clamped.pillMinHeight, 30);
-  assert.equal(clamped.pillMaxHeight, 30);
+  assert.equal(clamped.pillHeight, 12);
   assert.equal(clamped.prefetchUnloadedTimes, false);
 });
 
@@ -414,15 +412,16 @@ test('groupTurnsIntoRailNodes keeps single-turn past day as dot and splits heavy
   );
 });
 
-test('computePillHeight scales monotonically within configured bounds', () => {
+test('computePillHeight returns a fixed restrained 2x height regardless of turn count', () => {
   const h2 = mod.computePillHeight(2);
   const h6 = mod.computePillHeight(6);
   const h17 = mod.computePillHeight(17);
   const h50 = mod.computePillHeight(50);
-  assert.equal(h2, mod.DEFAULT_SETTINGS.pillMinHeight);
-  assert.ok(h6 > h2);
-  assert.ok(h17 >= h6);
-  assert.equal(h50, mod.DEFAULT_SETTINGS.pillMaxHeight);
+  assert.equal(h2, 4);
+  assert.equal(h6, 4);
+  assert.equal(h17, 4);
+  assert.equal(h50, 4);
+  assert.equal(mod.computePillHeight(10, { pillHeight: 5 }), 5);
 });
 
 test('pickGroupTitle prefers substantive prompt over bare slash command', () => {

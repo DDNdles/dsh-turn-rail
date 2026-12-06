@@ -18,8 +18,7 @@ window.__ModuleLoader__.load({
       minGroupSize: 2,
       recentUnfoldedCount: 3,
       maxLatestDayUnfolded: 5,
-      pillMinHeight: 5,
-      pillMaxHeight: 11,
+      pillHeight: 4,
       prefetchUnloadedTimes: true,
     });
 
@@ -125,13 +124,7 @@ window.__ModuleLoader__.load({
 
     function sanitizeSettings(raw) {
       const src = raw && typeof raw === 'object' ? raw : {};
-      const pillMinHeight = clampInt(src.pillMinHeight, 4, 36, DEFAULT_SETTINGS.pillMinHeight);
-      const pillMaxHeight = clampInt(
-        src.pillMaxHeight,
-        pillMinHeight,
-        48,
-        Math.max(pillMinHeight, DEFAULT_SETTINGS.pillMaxHeight),
-      );
+      const pillHeight = clampInt(src.pillHeight, 3, 12, DEFAULT_SETTINGS.pillHeight);
       const recentUnfoldedCount = clampInt(
         src.recentUnfoldedCount,
         0,
@@ -150,8 +143,7 @@ window.__ModuleLoader__.load({
         minGroupSize: clampInt(src.minGroupSize, 2, 20, DEFAULT_SETTINGS.minGroupSize),
         recentUnfoldedCount,
         maxLatestDayUnfolded,
-        pillMinHeight,
-        pillMaxHeight,
+        pillHeight,
         prefetchUnloadedTimes:
           typeof src.prefetchUnloadedTimes === 'boolean'
             ? src.prefetchUnloadedTimes
@@ -310,13 +302,9 @@ window.__ModuleLoader__.load({
       return getStrings(locale).earlierTitle;
     }
 
-    function computePillHeight(count, settings) {
+    function computePillHeight(_count, settings) {
       const cfg = settings ?? DEFAULT_SETTINGS;
-      const minH = cfg.pillMinHeight ?? DEFAULT_SETTINGS.pillMinHeight;
-      const maxH = cfg.pillMaxHeight ?? DEFAULT_SETTINGS.pillMaxHeight;
-      if (count <= 2) return minH;
-      const ratio = Math.min(1, Math.log2(count) / Math.log2(20));
-      return Math.round(minH + (maxH - minH) * ratio);
+      return clampInt(cfg.pillHeight, 3, 12, DEFAULT_SETTINGS.pillHeight);
     }
 
     function makeTurnNode(item, index, total, time) {
@@ -810,25 +798,25 @@ window.__ModuleLoader__.load({
   height: 10px;
 }
 
-/* Merged day bar: native right-aligned bar with increased vertical height */
+/* Merged day bar: fixed 2x vertical height with matching 8px visual gap */
 .dtr-pill {
-  padding: 2.5px 0;
+  height: 12px;
 }
 
 .dtr-glyph {
   display: block;
   width: 12px;
+  border-radius: 2px;
   background: var(--dsw-alias-border-l4, rgba(128, 128, 128, 0.35));
   transition: width 140ms ease, background-color 140ms ease, opacity 140ms ease;
 }
 
 .dtr-dot .dtr-glyph {
   height: 2px;
-  border-radius: 2px;
 }
 
 .dtr-pill .dtr-glyph {
-  border-radius: 2.5px;
+  height: 4px;
 }
 
 /* Ordered before hover/active so those states keep their stronger bar. */
@@ -838,7 +826,7 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-pill.dtr-unloaded .dtr-glyph {
-  width: 9px;
+  width: 8px;
   opacity: 0.6;
 }
 

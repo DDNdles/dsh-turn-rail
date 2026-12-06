@@ -6,8 +6,8 @@
   <rect x="7" y="46" width="14" height="4" rx="2" fill="#93b4eb"/>
   <!-- Center: fold arrow -->
   <path d="M25.5 32h11M31.5 26.5l5.5 5.5-5.5 5.5" stroke="#1f5fc9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Right: right-aligned 1.75x merged day bar + native thin ticks (active extends left) -->
-  <rect x="43" y="16" width="14" height="7" rx="2.5" fill="#3a7be0"/>
+  <!-- Right: right-aligned 1.5x merged day bar + native thin ticks (active extends left) -->
+  <rect x="43" y="16.5" width="14" height="6" rx="2.5" fill="#3a7be0"/>
   <rect x="43" y="32" width="14" height="4" rx="2" fill="#93b4eb"/>
   <rect x="39" y="45" width="18" height="4" rx="2" fill="#1f5fc9"/>
 </svg>

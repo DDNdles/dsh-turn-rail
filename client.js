@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
       minGroupSize: 2,
       recentUnfoldedCount: 3,
       maxLatestDayUnfolded: 5,
-      pillHeight: 3.5,
+      pillHeight: 3,
       prefetchUnloadedTimes: true,
     });
 
@@ -804,9 +804,9 @@ window.__ModuleLoader__.load({
   height: 10px;
 }
 
-/* Merged day bar: fixed 3.5px vertical height with matching 8px visual gap */
+/* Merged day bar: fixed 3px vertical height with matching 8px visual gap */
 .dtr-pill {
-  height: 11.5px;
+  height: 11px;
 }
 
 .dtr-glyph {
@@ -822,7 +822,7 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-pill .dtr-glyph {
-  height: 3.5px;
+  height: 3px;
 }
 
 /* Ordered before hover/active so those states keep their stronger bar. */

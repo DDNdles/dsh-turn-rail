@@ -86,16 +86,16 @@
   <text x="316" y="242" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10" fill="#94A3B8">23:55</text>
   <text x="354" y="242" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10.5" fill="#94A3B8">校验构建产物并收尾…</text>
 
-  <!-- Native-DSH right-aligned rail (fixed 3.5px day bars + native 2px thin ticks) -->
-  <rect x="588" y="100" width="20" height="3.8" rx="1.8" fill="#1E293B" />
-  <rect x="594" y="112" width="14" height="3.8" rx="1.8" fill="#CBD5E1" />
-  <rect x="594" y="124" width="14" height="3.8" rx="1.8" fill="#CBD5E1" />
-  <rect x="594" y="136" width="14" height="3.8" rx="1.8" fill="#CBD5E1" />
-  <rect x="594" y="148" width="14" height="3.8" rx="1.8" fill="#CBD5E1" />
-  <rect x="594" y="160" width="14" height="3.8" rx="1.8" fill="#CBD5E1" />
-  <rect x="594" y="173" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
-  <rect x="594" y="184" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
-  <rect x="588" y="195" width="20" height="2.2" rx="1.1" fill="#1E293B" />
+  <!-- Native-DSH right-aligned rail (fixed 3px day bars + native 2px thin ticks) -->
+  <rect x="588" y="102" width="20" height="3.3" rx="1.6" fill="#1E293B" />
+  <rect x="594" y="114" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
+  <rect x="594" y="126" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
+  <rect x="594" y="138" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
+  <rect x="594" y="150" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
+  <rect x="594" y="162" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
+  <rect x="594" y="174" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
+  <rect x="594" y="185" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
+  <rect x="588" y="196" width="20" height="2.2" rx="1.1" fill="#1E293B" />
 
   <defs>
     <filter id="dtr_shadow" x="294" y="56" width="284" height="212" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Linha do Tempo de Turnos",
+    "description": "Barra lateral no estilo Antigravity para conversas longas: agrupa automaticamente cada dia em cápsulas verticais com popover interativo de turnos",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "对话时间轴折叠",
+    "description": "仿 Antigravity 的对话历史侧边时间轴：长对话自动按自然日合并为加高胶囊条，悬停展开当日轮次列表一键跳转，最近轮次保留圆点直达",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

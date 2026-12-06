@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Línea Temporal de Turnos",
+    "description": "Barra lateral estilo Antigravity para conversaciones largas: agrupa automáticamente cada día en cápsulas verticales con menú interactivo de turnos",
+    "detail": "docs/DETAIL.md"
+  }
+}

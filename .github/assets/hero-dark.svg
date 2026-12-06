@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340" width="1040" height="340" fill="none">
+  <rect x="0.5" y="0.5" width="1039" height="339" rx="16" fill="#13161D" stroke="#262B36"/>
+  <clipPath id="card_zh_d"><rect x="0.5" y="0.5" width="1039" height="339" rx="16"/></clipPath>
+  <g clip-path="url(#card_zh_d)" fill="none" stroke="#222733" stroke-width="1.2">
+    <circle cx="1040" cy="340" r="76"/>
+    <circle cx="1040" cy="340" r="118"/>
+    <circle cx="1040" cy="340" r="160" stroke-dasharray="2 6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Top Eyebrow -->
+  <rect x="56" y="48" width="8" height="8" rx="1.5" fill="#4D8EF0"/>
+  <text x="74" y="56" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#8B93A3">DEEPSEEK HARNESS · PLUGIN · V0.1.0</text>
+
+  <!-- Icon + Title -->
+  <rect x="56" y="82" width="54" height="54" rx="12" fill="#1B202B" stroke="#2E3545" stroke-width="1.2"/>
+  <g transform="translate(63,89) scale(0.625)" fill="none">
+    <rect x="8" y="12" width="32" height="22" rx="6" fill="#1E2D47" stroke="#5A8CE0" stroke-width="2.4"/>
+    <path d="M15 20h18M15 26.5h12" stroke="#6CA4F8" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M12 43h20M12 51h14" stroke="#4F79C2" stroke-width="3.2" stroke-linecap="round"/>
+    <rect x="47" y="9" width="8" height="17" rx="4" fill="#6CA4F8"/>
+    <rect x="47" y="30" width="8" height="11" rx="4" fill="#4F79C2"/>
+    <circle cx="51" cy="47.5" r="3.6" fill="#4F79C2"/>
+    <circle cx="51" cy="56.5" r="3.6" fill="#93C5FD"/>
+  </g>
+  <text x="128" y="124" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC',sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8" fill="#F3F5F9">dsh-turn-rail</text>
+
+  <!-- Subtitle & Description -->
+  <text x="56" y="176" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="20" font-weight="700" fill="#E2E6EE">对话时间轴折叠 · 按天聚合的侧边历史导航条</text>
+  <text x="56" y="210" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#98A0AE">长对话自动将同一自然日的多轮记录收拢为加高胶囊条，悬停展开可点击轮次列表</text>
+  <text x="56" y="232" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#98A0AE">最近轮次保留独立圆点直达 · 纯前端零依赖 · 仿 Antigravity 极简交互体验</text>
+
+  <!-- Feature Pills -->
+  <g font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="12" font-weight="600">
+    <rect x="56" y="264" width="104" height="28" rx="14" fill="#1B2A45" stroke="#2D4B7C"/>
+    <text x="108" y="282" text-anchor="middle" fill="#8BB8FF">按天自动聚合</text>
+
+    <rect x="170" y="264" width="116" height="28" rx="14" fill="#1B202B" stroke="#2C3342"/>
+    <text x="228" y="282" text-anchor="middle" fill="#C9D0DC">交互式当日卡片</text>
+
+    <rect x="296" y="264" width="116" height="28" rx="14" fill="#1B202B" stroke="#2C3342"/>
+    <text x="354" y="282" text-anchor="middle" fill="#C9D0DC">未加载分页直跳</text>
+
+    <rect x="422" y="264" width="96" height="28" rx="14" fill="#1B202B" stroke="#2C3342"/>
+    <text x="470" y="282" text-anchor="middle" fill="#C9D0DC">纯前端零依赖</text>
+  </g>
+
+  <!-- Right-side Antigravity-style Rail & Popover Mockup -->
+  <g filter="url(#hero_sh_d)">
+    <rect x="646" y="54" width="290" height="232" rx="16" fill="#1A1F2A" stroke="#2D3444"/>
+  </g>
+  <text x="668" y="84" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">管理题库更新与版本发布</text>
+  <text x="668" y="104" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11.5" fill="#8B94A6">11月23日周一, 11:23 – 23:55 · 17 轮</text>
+  <line x1="668" y1="118" x2="914" y2="118" stroke="#272E3D"/>
+
+  <g font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" fill="#8B94A6">
+    <text x="668" y="140">11:23</text>
+    <text x="668" y="168">12:21</text>
+    <text x="668" y="196">16:22</text>
+    <text x="668" y="224">18:03</text>
+    <text x="668" y="252" fill="#647084">23:55</text>
+  </g>
+  <rect x="660" y="150" width="262" height="26" rx="7" fill="#1F2E49"/>
+  <g font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="12" fill="#DCE2EC">
+    <text x="714" y="140">整理隔离题目并修复配图索引…</text>
+    <text x="714" y="168" font-weight="600" fill="#8BB8FF">新题目录入，线性电子线路</text>
+    <text x="714" y="196">上传 0.7.0 至 GitHub 和 GitLab</text>
+    <text x="714" y="224">录入新的数字电子技术题目</text>
+    <text x="714" y="252" fill="#647084">校验发布产物并收尾…</text>
+  </g>
+
+  <!-- Vertical Day Pills + Dots Rail -->
+  <g>
+    <rect x="962" y="64" width="9" height="26" rx="4.5" fill="#F1F5F9"/>
+    <rect x="962" y="98" width="9" height="22" rx="4.5" fill="#3B4252"/>
+    <rect x="962" y="128" width="9" height="28" rx="4.5" fill="#3B4252"/>
+    <rect x="962" y="164" width="9" height="20" rx="4.5" fill="#3B4252"/>
+    <rect x="962" y="192" width="9" height="24" rx="4.5" fill="#3B4252"/>
+    <rect x="962" y="224" width="9" height="18" rx="4.5" fill="#3B4252"/>
+    <circle cx="966.5" cy="254" r="4.5" fill="#3B4252"/>
+    <circle cx="966.5" cy="269" r="4.5" fill="#3B4252"/>
+    <circle cx="966.5" cy="284" r="4.5" fill="#6CA4F8"/>
+  </g>
+
+  <defs>
+    <filter id="hero_sh_d" x="634" y="46" width="314" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+</svg>

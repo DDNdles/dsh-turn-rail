@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340" width="1040" height="340" fill="none">
+  <rect x="0.5" y="0.5" width="1039" height="339" rx="16" fill="#F7F6F2" stroke="#E3E1DA"/>
+  <clipPath id="card_en_l"><rect x="0.5" y="0.5" width="1039" height="339" rx="16"/></clipPath>
+  <g clip-path="url(#card_en_l)" fill="none" stroke="#E8E6DE" stroke-width="1.2">
+    <circle cx="1040" cy="340" r="76"/>
+    <circle cx="1040" cy="340" r="118"/>
+    <circle cx="1040" cy="340" r="160" stroke-dasharray="2 6" stroke-linecap="round"/>
+  </g>
+
+  <rect x="56" y="48" width="8" height="8" rx="1.5" fill="#1F5FC9"/>
+  <text x="74" y="56" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#6B6F76">DEEPSEEK HARNESS · PLUGIN · V0.1.0</text>
+
+  <rect x="56" y="82" width="54" height="54" rx="12" fill="#FFFFFF" stroke="#DFDDD5" stroke-width="1.2"/>
+  <g transform="translate(63,89) scale(0.625)" fill="none">
+    <rect x="8" y="12" width="32" height="22" rx="6" fill="#EAF1FC" stroke="#93B4EB" stroke-width="2.4"/>
+    <path d="M15 20h18M15 26.5h12" stroke="#3A7BE0" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M12 43h20M12 51h14" stroke="#93B4EB" stroke-width="3.2" stroke-linecap="round"/>
+    <rect x="47" y="9" width="8" height="17" rx="4" fill="#3A7BE0"/>
+    <rect x="47" y="30" width="8" height="11" rx="4" fill="#93B4EB"/>
+    <circle cx="51" cy="47.5" r="3.6" fill="#93B4EB"/>
+    <circle cx="51" cy="56.5" r="3.6" fill="#1F5FC9"/>
+  </g>
+  <text x="128" y="124" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8" fill="#15181E">dsh-turn-rail</text>
+
+  <text x="56" y="176" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="20" font-weight="700" fill="#2B2F36">Antigravity-Style Day-Grouped Turn Rail</text>
+  <text x="56" y="210" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="14" fill="#5F6570">Automatically folds busy days into tall vertical pills with interactive turn lists</text>
+  <text x="56" y="232" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="14" fill="#5F6570">Crisp dots for recent turns · Pure client UI · Zero dependencies out of the box</text>
+
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="12" font-weight="600">
+    <rect x="56" y="264" width="118" height="28" rx="14" fill="#EAF1FC" stroke="#C5DAFA"/>
+    <text x="115" y="282" text-anchor="middle" fill="#1F5FC9">Auto Day Folding</text>
+
+    <rect x="184" y="264" width="132" height="28" rx="14" fill="#FFFFFF" stroke="#DFDDD5"/>
+    <text x="250" y="282" text-anchor="middle" fill="#3A3F47">Interactive Popover</text>
+
+    <rect x="326" y="264" width="122" height="28" rx="14" fill="#FFFFFF" stroke="#DFDDD5"/>
+    <text x="387" y="282" text-anchor="middle" fill="#3A3F47">Lazy-Page Jump</text>
+
+    <rect x="458" y="264" width="102" height="28" rx="14" fill="#FFFFFF" stroke="#DFDDD5"/>
+    <text x="509" y="282" text-anchor="middle" fill="#3A3F47">Pure Client UI</text>
+  </g>
+
+  <g filter="url(#hero_en_sh_l)">
+    <rect x="646" y="54" width="290" height="232" rx="16" fill="#FFFFFF" stroke="#E5E4DE"/>
+  </g>
+  <text x="668" y="84" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="14" font-weight="700" fill="#15181E">Managing question bank releases</text>
+  <text x="668" y="104" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11.5" fill="#717680">Mon, Nov 23, 11:23 – 23:55 · 17 turns</text>
+  <line x1="668" y1="118" x2="914" y2="118" stroke="#EFECE6"/>
+
+  <g font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" fill="#717680">
+    <text x="668" y="140">11:23</text>
+    <text x="668" y="168">12:21</text>
+    <text x="668" y="196">16:22</text>
+    <text x="668" y="224">18:03</text>
+    <text x="668" y="252" fill="#9CA3AF">23:55</text>
+  </g>
+  <rect x="660" y="150" width="262" height="26" rx="7" fill="#EFF5FF"/>
+  <g font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="12" fill="#23272F">
+    <text x="714" y="140">Fix isolated items &amp; figure links…</text>
+    <text x="714" y="168" font-weight="600" fill="#1F5FC9">Import Linear Electronic Circuits</text>
+    <text x="714" y="196">Publish v0.7.0 to GitHub &amp; GitLab</text>
+    <text x="714" y="224">Add Digital Electronics problems</text>
+    <text x="714" y="252" fill="#9CA3AF">Verify release bundle &amp; wrap up…</text>
+  </g>
+
+  <g>
+    <rect x="962" y="64" width="9" height="26" rx="4.5" fill="#15181E"/>
+    <rect x="962" y="98" width="9" height="22" rx="4.5" fill="#D5D4CE"/>
+    <rect x="962" y="128" width="9" height="28" rx="4.5" fill="#D5D4CE"/>
+    <rect x="962" y="164" width="9" height="20" rx="4.5" fill="#D5D4CE"/>
+    <rect x="962" y="192" width="9" height="24" rx="4.5" fill="#D5D4CE"/>
+    <rect x="962" y="224" width="9" height="18" rx="4.5" fill="#D5D4CE"/>
+    <circle cx="966.5" cy="254" r="4.5" fill="#D5D4CE"/>
+    <circle cx="966.5" cy="269" r="4.5" fill="#D5D4CE"/>
+    <circle cx="966.5" cy="284" r="4.5" fill="#1F5FC9"/>
+  </g>
+
+  <defs>
+    <filter id="hero_en_sh_l" x="634" y="46" width="314" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#15181E" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+</svg>

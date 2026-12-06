@@ -28,7 +28,7 @@
 </p>
 </div>
 
-面向 **DeepSeek Harness (DSH)** 的**仿 Antigravity 对话历史侧边时间轴插件**。当单个对话积累较多轮次时，自动将同一自然日的多轮记录合并为纵向加高的胶囊条（高度随当日轮次数平滑伸缩），悬停即可展开可滚动、可点击的当日轮次卡片一键直达；最近轮次则保持清爽圆点形态，悬停展示完整提问、回复摘要、轮次进度与精确时间，**纯前端实现、零外部依赖、开箱即用**。
+面向 **DeepSeek Harness (DSH)** 的**对话历史侧边时间轴按天折叠插件**。完整保留 **DSH 原生右对齐横条样式**（单轮保持细横条、悬停/当前轮向左伸长，绝不改成圆形）；当单个对话积累较多轮次时，自动将同一自然日的多轮记录合并为上下高度增加的宽条（`5px`–`11px` 随当日轮次数平滑伸缩），悬停即可展开可滚动、可点击的当日轮次卡片一键直达；最近轮次则继续保持原生细横条，悬停展示完整提问、回复摘要、轮次进度与精确时间，**纯前端实现、零外部依赖、开箱即用**。
 
 <p align="center">
   <img alt="对话时间轴日聚合界面预览" src="docs/preview.zh.svg" width="100%" />
@@ -42,10 +42,10 @@
 
 | 层级 | 核心组件 | 职责说明 |
 | --- | --- | --- |
-| **日聚合引擎** | `groupTurnsIntoRailNodes` + `computePillHeight` | 当总轮次超过 `collapseThreshold`（默认 12）时，按本地自然日（`YYYY-MM-DD`）将连续轮次合并为纵向胶囊条，并按对数曲线平滑映射高度（`18px`–`32px`）；单轮日期及最近若干轮保持独立圆点 |
+| **日聚合引擎** | `groupTurnsIntoRailNodes` + `computePillHeight` | 当总轮次超过 `collapseThreshold`（默认 12）时，按本地自然日（`YYYY-MM-DD`）将连续轮次合并为右对齐加高宽条，并按对数曲线平滑映射高度（`5px`–`11px`）；单轮日期及最近若干轮保持 DSH 原生 `2px` 细横条 |
 | **三级时间解析** | `timeline.turns` + `eventSource` + `localStorage` LRU + 只读分页预取 | 优先读取已加载会话的 `turn/start` 精确毫秒时间戳并持久化至本地 LRU 缓存；遇到仅存在于 `turnOutline` 的未加载旧轮次时，后台只读分页补齐时间戳并无缝拆分日期分组，不干扰主对话滚动状态 |
 | **无侵入挂载** | 原生 `.slot` 复用 + Fiber 状态同步 + `MutationObserver` | 在 DSH 原生 `TurnNavigator` 的同一 `.slot` 容器中挂载新时间轴，自动继承 `--dsh-conversation-viewport-height`、`--dsh-composer-height` 与 `@container (max-width: 900px)` 响应规则，点击直接调用原生 `onNavigate` |
-| **交互式悬停卡片** | 延迟关闭防抖 + 16px 隐形桥接 + 视口边界钳制 | 胶囊条弹出可滚动的当日轮次清单（含 `HH:MM`、摘要、当前轮高亮）；圆点弹出提问、3 行回复摘要、`idx / total` 与完整日期时间，卡片自动避让顶部边缘与底部输入框 |
+| **交互式悬停卡片** | 延迟关闭防抖 + 16px 隐形桥接 + 视口边界钳制 | 日聚合宽条弹出可滚动的当日轮次清单（含 `HH:MM`、摘要、当前轮高亮）；单轮细横条弹出提问、3 行回复摘要、`idx / total` 与完整日期时间，卡片自动避让顶部边缘与底部输入框 |
 
 <img alt="02" src=".github/assets/route-02.svg" width="100%" />
 
@@ -61,7 +61,7 @@
 
 ### 安装插件
 
-可直接从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载最新 `dsh-turn-rail-0.1.0.tgz`，或从源码自行打包：
+可直接从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载最新 `dsh-turn-rail-0.1.1.tgz`，或从源码自行打包：
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **方式一：CLI / Web profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.0.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.1.tgz
 ```
 
 **方式二：Desktop 客户端安装**
@@ -81,12 +81,12 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.0.tgz
 在客户端 **设置 → 插件 → 从文件安装** 中选择 `.tgz` 包，或在客户端退出后使用内置 CLI 安装并重启：
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.0.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.1.tgz"
 ```
 
 安装重启后即刻自动生效，**无需任何配置**：
-1. 打开轮次较少（`<= 12` 轮）的对话时，右侧展示清爽的圆点时间轴，悬停即可查看提问、回复摘要、序号与时间。
-2. 打开长对话（`> 12` 轮）时，历史各天会自动收拢为纵向加高的胶囊条；悬停胶囊条可滚动浏览该日全部轮次并点击直跳，直接点击胶囊条则快速跳至该日焦点/首轮；最近几轮保留底部独立圆点以便高频切换。
+1. 打开轮次较少（`<= 12` 轮）的对话时，右侧完整呈现 DSH 原生细横条时间轴，悬停即可查看提问、回复摘要、序号与时间。
+2. 打开长对话（`> 12` 轮）时，历史各天会自动收拢为右对齐上下加高的宽条；悬停宽条可滚动浏览该日全部轮次并点击直跳，直接点击宽条则快速跳至该日焦点/首轮；最近几轮保留底部原生细横条以便高频切换。
 
 <img alt="03" src=".github/assets/route-03.svg" width="100%" />
 
@@ -94,9 +94,9 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.0.tgz
 
 | 界面 / 能力 | 位置 | 特性说明 |
 | --- | --- | --- |
-| **按天自动折叠胶囊条** | 对话视图右侧时间轴 | 轮次超过阈值后自动将同日多轮合并为纵向胶囊条，高度随轮次数在 `18px`–`32px` 间平滑变化；当前阅读所在日期自动加深提示 |
-| **当日交互式悬停卡片** | 胶囊条左侧浮层 | 展示当日代表性标题（自动跳过 `/compact` 等纯指令）、日期与起止时间段、轮次数及可滚动点击的 `HH:MM` 轮次列表 |
-| **独立圆点与详情卡** | 时间轴底部 / 短对话 | 最新一天的少量轮次（或最近 3 轮）保持独立圆点；悬停展示提问标题、3 行回复摘要、`83 / 84` 进度与完整日期时间 |
+| **按天自动折叠宽条** | 对话视图右侧时间轴 | 保留 DSH 原生右对齐横条视觉，轮次超过阈值后自动将同日多轮合并为上下加高宽条，高度随轮次数在 `5px`–`11px` 间平滑变化；悬停或当前所在日期自动向左伸长加深 |
+| **当日交互式悬停卡片** | 宽条左侧浮层 | 展示当日代表性标题（自动跳过 `/compact` 等纯指令）、日期与起止时间段、轮次数及可滚动点击的 `HH:MM` 轮次列表 |
+| **原生细横条与详情卡** | 时间轴底部 / 短对话 | 最新一天的少量轮次（或最近 3 轮）保持 DSH 原生 `2px` 细横条；悬停展示提问标题、3 行回复摘要、`83 / 84` 进度与完整日期时间 |
 | **未加载历史按需直跳** | 跨日超长会话 | 完整透传 DSH 原生 `onNavigate`，点击尚未分页加载的早期轮次时自动触发 `loadThrough` 并在时间轴脉冲提示加载态 |
 | **多语言与主题自适应** | 全局前端 | 完整支持 8 门 DSH 语言（`zh / en / ja / de / es / fr / pt / ru`）与原生 `--dsw-alias-*` 亮暗配色变量，窄屏自动隐藏 |
 
@@ -132,12 +132,12 @@ dsh-turn-rail/
 | 配置键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true` | 总开关；关闭后立即卸载自定义时间轴并恢复 DSH 原生导航条 |
-| `collapseThreshold` | `12` | 触发按天自动折叠的最小总轮次数（不超过该值时全部显示为独立圆点） |
-| `minGroupSize` | `2` | 某天至少包含多少轮才合并为胶囊条（单轮日期保持独立圆点） |
-| `recentUnfoldedCount` | `3` | 当最新一天轮次较多时，底部始终保留为独立圆点的最近轮次数 |
-| `maxLatestDayUnfolded` | `5` | 最新一天总轮次不超过该值时，整天保持独立圆点不折叠 |
-| `pillMinHeight` | `18` | 胶囊条最小高度（px） |
-| `pillMaxHeight` | `32` | 胶囊条最大高度（px） |
+| `collapseThreshold` | `12` | 触发按天自动折叠的最小总轮次数（不超过该值时全部保持原生细横条） |
+| `minGroupSize` | `2` | 某天至少包含多少轮才合并为加高宽条（单轮日期保持原生细横条） |
+| `recentUnfoldedCount` | `3` | 当最新一天轮次较多时，底部始终保留为原生细横条的最近轮次数 |
+| `maxLatestDayUnfolded` | `5` | 最新一天总轮次不超过该值时，整天保持原生细横条不折叠 |
+| `pillMinHeight` | `5` | 日聚合宽条最小高度（px） |
+| `pillMaxHeight` | `11` | 日聚合宽条最大高度（px） |
 | `prefetchUnloadedTimes` | `true` | 是否在后台只读分页补齐未加载旧轮次的时间戳（自动写入本地 LRU 缓存） |
 
 </details>

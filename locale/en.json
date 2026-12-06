@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Turn Rail",
-    "description": "Antigravity-style side timeline for long conversations: automatically groups busy days into tall pill bars with interactive turn popovers while keeping recent turns as crisp dots",
+    "description": "Native-styled side timeline for long DSH conversations: keeps DSH's right-aligned horizontal ticks and automatically merges busy days into vertically thickened bars with interactive turn popovers",
     "detail": "docs/DETAIL.md"
   }
 }

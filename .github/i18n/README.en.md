@@ -61,7 +61,7 @@ A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)
 
 ### Install
 
-Download the latest `dsh-turn-rail-0.1.5.tgz` from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or pack from source:
+Download the latest `dsh-turn-rail-0.1.6.tgz` from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or pack from source:
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Option 1: CLI / Web profile**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.5.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.6.tgz
 ```
 
 **Option 2: Desktop client**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.5.tgz
 Open **Settings → Plugins → Install from file** and pick the `.tgz` archive, or run the bundled CLI after closing Desktop:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.5.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.6.tgz"
 ```
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />

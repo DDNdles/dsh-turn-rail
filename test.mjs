@@ -237,6 +237,12 @@ class FakeElement {
     if (selector === '[data-chat-node-key]') return this.hasAttribute('data-chat-node-key');
     if (selector === '[data-chat-anchor-key]') return this.hasAttribute('data-chat-anchor-key');
     if (selector === '[data-hovered="1"]') return this.getAttribute('data-hovered') === '1';
+    if (selector === 'button[aria-current="true"]') {
+      return this.tagName === 'BUTTON' && this.getAttribute('aria-current') === 'true';
+    }
+    if (selector === 'button[aria-busy="true"]') {
+      return this.tagName === 'BUTTON' && this.getAttribute('aria-busy') === 'true';
+    }
     if (selector === 'nav[aria-label]') {
       return this.tagName === 'NAV' && this.hasAttribute('aria-label');
     }
@@ -1072,6 +1078,79 @@ test('controller renders steering tick, highlights active steering row, scrolls 
 
   controller.dispose();
   assert.equal(chatFrame.children.find((el) => el.className === 'dtr-slot'), undefined);
+});
+
+test('readTurnNavigatorState prefers committed React alternate fiber and DOM aria-current over stale fiber', () => {
+  const doc = createFakeDocument();
+  const nativeNav = doc.createElement('nav');
+  const btn0 = doc.createElement('button');
+  btn0.setAttribute('data-index', '0');
+  const btn1 = doc.createElement('button');
+  btn1.setAttribute('data-index', '1');
+  btn1.setAttribute('aria-current', 'true');
+  nativeNav.appendChild(btn0);
+  nativeNav.appendChild(btn1);
+
+  const items = [makeTurnItem(1), makeTurnItem(2)];
+  const onNavigate = () => {};
+
+  // Simulate React double-buffering: element.__reactFiber$ points to stale render (activeTurn=1),
+  // while rootContainer.current points to the committed alternate tree (activeTurn=2).
+  const staleRoot = { return: null, stateNode: null };
+  const liveRoot = { return: null, stateNode: null };
+  const fiberRoot = { current: liveRoot };
+  staleRoot.stateNode = fiberRoot;
+  liveRoot.stateNode = fiberRoot;
+
+  const staleParent = { memoizedProps: { items, activeTurn: 1, busyTurn: null, onNavigate }, return: staleRoot };
+  const liveParent = { memoizedProps: { items, activeTurn: 2, busyTurn: null, onNavigate }, return: liveRoot };
+  const staleFiber = { memoizedProps: {}, return: staleParent, alternate: null };
+  const liveFiber = { memoizedProps: {}, return: liveParent, alternate: staleFiber };
+  staleFiber.alternate = liveFiber;
+
+  nativeNav.__reactFiber$test = staleFiber;
+
+  const state = mod.readTurnNavigatorState(nativeNav, {});
+  assert.equal(state.activeTurn, 2, 'must read activeTurn=2 from live committed tree / DOM');
+});
+
+test('resolveActiveNavKey highlights the very last tick when scrolled to bottom, even below reading line', () => {
+  const doc = createFakeDocument();
+  const outerScroll = doc.createElement('div');
+  outerScroll.setAttribute('data-conversation-scroll', '');
+  outerScroll._rect = { top: 0, bottom: 800, left: 0, right: 1200, width: 1200, height: 800 };
+  outerScroll.clientHeight = 800;
+  outerScroll.scrollHeight = 2400;
+  outerScroll.scrollTop = 1600; // at the very bottom
+
+  const chatFrame = doc.createElement('div');
+  const flow = doc.createElement('div');
+  flow.setAttribute('data-chat-flow', '');
+
+  const row1 = doc.createElement('div');
+  row1.setAttribute('data-chat-node-key', 'k1');
+  row1._rect = { top: -800, bottom: -750, left: 0, right: 800, width: 800, height: 50 };
+  const row2 = doc.createElement('div');
+  row2.setAttribute('data-chat-node-key', 'k2');
+  row2._rect = { top: 420, bottom: 470, left: 0, right: 800, width: 800, height: 50 }; // below 96px line!
+
+  flow.appendChild(row1);
+  flow.appendChild(row2);
+  chatFrame.appendChild(flow);
+  outerScroll.appendChild(chatFrame);
+
+  const items = [
+    { turn: 1, navKey: 'turn:1', isSteering: false, anchor: { kind: 'loaded', key: 'k1' } },
+    { turn: 1, navKey: 'node:k2', isSteering: true, anchor: { kind: 'loaded', key: 'k2' } },
+  ];
+
+  // At bottom -> picks last item even though row2.top (420) > reading line (96)
+  assert.equal(mod.resolveActiveNavKey(items, 1, chatFrame), 'node:k2');
+
+  // At top (scrollTop = 0) -> stays on first item
+  outerScroll.scrollTop = 0;
+  row1._rect = { top: 24, bottom: 74, left: 0, right: 800, width: 800, height: 50 };
+  assert.equal(mod.resolveActiveNavKey(items, 1, chatFrame), 'turn:1');
 });
 
 let passed = 0;

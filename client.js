@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
     const PROMPT_PREVIEW_LIMIT = 50;
     const RESPONSE_PREVIEW_LIMIT = 120;
     const SCROLL_ALIGN_OFFSET_PX = 24;
+    const NEAR_BOTTOM_PX = 25;
     const PENDING_SCROLL_TTL_MS = 8000;
 
     const DEFAULT_SETTINGS = Object.freeze({
@@ -1067,12 +1068,29 @@ window.__ModuleLoader__.load({
       return pairs;
     }
 
+    function isCommittedFiber(fiber) {
+      let cur = fiber;
+      let hops = 0;
+      while (cur && cur.return && hops < 256) {
+        cur = cur.return;
+        hops += 1;
+      }
+      if (!cur || !cur.stateNode || typeof cur.stateNode !== 'object') return null;
+      if (!('current' in cur.stateNode)) return null;
+      return cur.stateNode.current === cur;
+    }
+
     function getReactFiber(element) {
       if (!element || typeof element !== 'object') return null;
       const keys = Object.keys(element);
       for (const key of keys) {
         if (key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$')) {
-          return element[key] ?? null;
+          const fiber = element[key] ?? null;
+          if (!fiber) return null;
+          if (fiber.alternate && isCommittedFiber(fiber) === false) {
+            return fiber.alternate;
+          }
+          return fiber;
         }
       }
       return null;
@@ -1128,6 +1146,24 @@ window.__ModuleLoader__.load({
       }
 
       if (!items || typeof onNavigate !== 'function') return null;
+
+      // Cross-check active/busy turn against committed DOM attributes on nativeNav
+      // so double-buffered React fibers can never cause a 1-render-stale activeTurn.
+      try {
+        const activeDom = navElement?.querySelector?.('button[aria-current="true"]');
+        const activeIdx = activeDom ? Number(activeDom.getAttribute?.('data-index')) : NaN;
+        if (Number.isSafeInteger(activeIdx) && activeIdx >= 0 && activeIdx < items.length) {
+          activeTurn = items[activeIdx].turn;
+        }
+        const busyDom = navElement?.querySelector?.('button[aria-busy="true"]');
+        const busyIdx = busyDom ? Number(busyDom.getAttribute?.('data-index')) : NaN;
+        if (Number.isSafeInteger(busyIdx) && busyIdx >= 0 && busyIdx < items.length) {
+          busyTurn = items[busyIdx].turn;
+        }
+      } catch {
+        // Ignore DOM cross-check errors in minimal environments.
+      }
+
       return { items, activeTurn, busyTurn, onNavigate, sessionId };
     }
 
@@ -1233,11 +1269,15 @@ window.__ModuleLoader__.load({
 
     function findChatScroller(chatRoot) {
       if (!chatRoot) return null;
+      const flow = chatRoot.querySelector?.('[data-chat-flow]');
+      if (flow && typeof flow.closest === 'function') {
+        const outer = flow.closest('[data-conversation-scroll]');
+        if (outer) return outer;
+      }
       if (typeof chatRoot.closest === 'function') {
         const outer = chatRoot.closest('[data-conversation-scroll]');
         if (outer) return outer;
       }
-      const flow = chatRoot.querySelector?.('[data-chat-flow]');
       if (flow?.parentElement) return flow.parentElement;
       return null;
     }
@@ -1309,12 +1349,28 @@ window.__ModuleLoader__.load({
 
     /**
      * Determine which expanded item is currently active in the viewport.
-     * When the active turn contains multiple human messages (e.g. steering),
-     * measure their DOM positions against DSH's reading line to highlight the
-     * exact active message instead of lighting up every message in the turn.
+     * - Mirrors DSH's ChatReading near-bottom rule: when scrolled to the bottom
+     *   of a scrollable transcript, always highlight the very last item.
+     * - When the active turn contains multiple human messages (e.g. steering),
+     *   measure their DOM positions against DSH's reading line to highlight the
+     *   exact active message instead of lighting up every message in the turn.
      */
     function resolveActiveNavKey(items, activeTurn, chatRoot) {
       if (!Array.isArray(items) || items.length === 0) return null;
+
+      const scroller = findChatScroller(chatRoot);
+      const scrollerRect = scroller?.getBoundingClientRect?.();
+      const viewH = scroller ? scroller.clientHeight || scrollerRect?.height || 0 : 0;
+      const scrollH = scroller?.scrollHeight ?? 0;
+      const scrollTop = scroller?.scrollTop ?? 0;
+      const maxScroll = Math.max(0, scrollH - viewH);
+      const nearBottom =
+        maxScroll > 1 && scrollTop > 0 && maxScroll - scrollTop <= NEAR_BOTTOM_PX;
+
+      if (nearBottom) {
+        return getItemKey(items[items.length - 1]);
+      }
+
       const candidates =
         activeTurn !== null && activeTurn !== undefined
           ? items.filter((it) => it.turn === activeTurn)
@@ -1324,13 +1380,10 @@ window.__ModuleLoader__.load({
         return getItemKey(candidates[0]);
       }
 
-      const scroller = findChatScroller(chatRoot);
-      const scrollerRect = scroller?.getBoundingClientRect?.();
       if (!scroller || !scrollerRect) {
         return getItemKey(candidates[0]);
       }
 
-      const viewH = scroller.clientHeight || scrollerRect.height || 0;
       const line = scrollerRect.top + Math.min(96, viewH * 0.2) + 2;
       let chosen = candidates[0];
       let sawPositionedRow = false;

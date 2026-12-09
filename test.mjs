@@ -75,6 +75,10 @@ class FakeElement {
     return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
   }
 
+  get firstChild() {
+    return this.children[0] ?? null;
+  }
+
   get isConnected() {
     let cur = this;
     while (cur) {
@@ -148,6 +152,34 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, refNode) {
+    if (!refNode) return this.appendChild(child);
+    if (child.parentNode) child.parentNode.removeChild(child);
+    const idx = this.children.indexOf(refNode);
+    child.parentNode = this;
+    if (idx === -1) this.children.push(child);
+    else this.children.splice(idx, 0, child);
+    if (child.id) this.ownerDocument._byId.set(child.id, child);
+    return child;
+  }
+
+  scrollTo(opts) {
+    if (opts && typeof opts === 'object' && typeof opts.top === 'number') {
+      this.scrollTop = opts.top;
+    } else if (typeof opts === 'number') {
+      this.scrollTop = opts;
+    }
+  }
+
+  closest(selector) {
+    let cur = this;
+    while (cur) {
+      if (cur.matches(selector)) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
   removeChild(child) {
     const idx = this.children.indexOf(child);
     if (idx !== -1) this.children.splice(idx, 1);
@@ -189,11 +221,21 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
+    if (this._rect) return this._rect;
     return { top: 200, bottom: 500, left: 900, right: 928, width: 28, height: 300 };
   }
 
   matches(selector) {
+    if (selector.includes(',')) {
+      return selector
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => this.matches(part));
+    }
     if (selector === '[data-chat-flow]') return this.hasAttribute('data-chat-flow');
+    if (selector === '[data-conversation-scroll]') return this.hasAttribute('data-conversation-scroll');
+    if (selector === '[data-chat-node-key]') return this.hasAttribute('data-chat-node-key');
+    if (selector === '[data-chat-anchor-key]') return this.hasAttribute('data-chat-anchor-key');
     if (selector === '[data-hovered="1"]') return this.getAttribute('data-hovered') === '1';
     if (selector === 'nav[aria-label]') {
       return this.tagName === 'NAV' && this.hasAttribute('aria-label');
@@ -647,6 +689,389 @@ test('controller mounts Antigravity rail, renders interactive popovers, navigate
   assert.equal(doc.getElementById(mod.STYLE_ID), null);
 
   controller.dispose();
+});
+
+test('expandRailItems exposes mid-turn steering messages with segmented responses and true timestamps', () => {
+  const tStart = makeLocalTime(2026, 12, 8, 23, 10);
+  const tSteer1 = makeLocalTime(2026, 12, 8, 23, 15);
+  const tSteer2 = makeLocalTime(2026, 12, 9, 10, 50);
+  const tTurn2 = makeLocalTime(2026, 12, 9, 11, 52);
+
+  const nodesMap = new Map([
+    [
+      'input-message:1',
+      {
+        key: 'input-message:1',
+        kind: 'user',
+        anchorSeq: 2,
+        visibility: 'visible',
+        data: { seq: 2, time: tStart, content: [{ type: 'text', text: '把我的 sources 移到 E 盘' }] },
+      },
+    ],
+    [
+      'assistant-step:1:1',
+      {
+        key: 'assistant-step:1:1',
+        kind: 'assistant-step',
+        anchorSeq: 5,
+        visibility: 'visible',
+        data: { blocks: [{ kind: 'text', text: 'Both source folders exist. Moving with robocopy.' }] },
+      },
+    ],
+    [
+      'input-message:2',
+      {
+        key: 'input-message:2',
+        kind: 'steering',
+        anchorSeq: 12,
+        visibility: 'visible',
+        data: { seq: 12, messageId: 'm2', time: tSteer1, content: [{ type: 'text', text: '这么慢吗' }] },
+      },
+    ],
+    [
+      'assistant-step:1:2',
+      {
+        key: 'assistant-step:1:2',
+        kind: 'assistant-step',
+        anchorSeq: 15,
+        visibility: 'visible',
+        data: { blocks: [{ kind: 'text', text: '确实慢得反常：sources 只有 60 MB 却用了近 3 分钟。' }] },
+      },
+    ],
+    [
+      'input-message:3',
+      {
+        key: 'input-message:3',
+        kind: 'steering',
+        anchorSeq: 30,
+        visibility: 'visible',
+        data: { seq: 30, messageId: 'm3', time: tSteer2, content: [{ type: 'text', text: '帮我测一下这个 U 盘' }] },
+      },
+    ],
+    [
+      'assistant-step:1:3',
+      {
+        key: 'assistant-step:1:3',
+        kind: 'assistant-step',
+        anchorSeq: 35,
+        visibility: 'visible',
+        data: { blocks: [{ kind: 'text', text: '## U 盘检查结果 这是一块扩容假盘' }] },
+      },
+    ],
+    [
+      'input-message:4',
+      {
+        key: 'input-message:4',
+        kind: 'user',
+        anchorSeq: 42,
+        visibility: 'visible',
+        data: { seq: 42, time: tTurn2, content: [{ type: 'text', text: '需要' }] },
+      },
+    ],
+    [
+      'assistant-step:2:1',
+      {
+        key: 'assistant-step:2:1',
+        kind: 'assistant-step',
+        anchorSeq: 45,
+        visibility: 'visible',
+        data: { blocks: [{ kind: 'text', text: '缩容/重建分区需要管理员权限' }] },
+      },
+    ],
+  ]);
+
+  const chatSnapshot = {
+    timeline: {
+      turnOrder: [1, 2],
+      turns: new Map([
+        [1, { turn: 1, start: { time: tStart } }],
+        [2, { turn: 2, start: { time: tTurn2 } }],
+      ]),
+    },
+    locations: {
+      getTurn: (t) =>
+        t === 1
+          ? [
+              'input-message:1',
+              'assistant-step:1:1',
+              'input-message:2',
+              'assistant-step:1:2',
+              'input-message:3',
+              'assistant-step:1:3',
+            ]
+          : ['input-message:4', 'assistant-step:2:1'],
+    },
+    nodes: { get: (k) => nodesMap.get(k) },
+  };
+
+  const nativeItems = [
+    makeTurnItem(1, { prompt: '把我的 sources 移到 E 盘', response: '## U 盘检查结果 这是一块扩容假盘' }),
+    makeTurnItem(2, { prompt: '需要', response: '缩容/重建分区需要管理员权限' }),
+  ];
+
+  const expanded = mod.expandRailItems(nativeItems, chatSnapshot, null, new Map([[1, tStart], [2, tTurn2]]));
+  assert.equal(expanded.length, 4);
+  assert.equal(expanded[0].prompt, '把我的 sources 移到 E 盘');
+  assert.equal(expanded[0].response, 'Both source folders exist. Moving with robocopy.');
+  assert.equal(expanded[0].isSteering, false);
+  assert.equal(expanded[0].time, tStart);
+
+  assert.equal(expanded[1].prompt, '这么慢吗');
+  assert.equal(expanded[1].response, '确实慢得反常：sources 只有 60 MB 却用了近 3 分钟。');
+  assert.equal(expanded[1].isSteering, true);
+  assert.equal(expanded[1].time, tSteer1);
+  assert.equal(expanded[1].anchor.key, 'input-message:2');
+
+  assert.equal(expanded[2].prompt, '帮我测一下这个 U 盘');
+  assert.equal(expanded[2].response, '## U 盘检查结果 这是一块扩容假盘');
+  assert.equal(expanded[2].isSteering, true);
+  assert.equal(expanded[2].time, tSteer2);
+
+  assert.equal(expanded[3].prompt, '需要');
+  assert.equal(expanded[3].isSteering, false);
+  assert.equal(expanded[3].time, tTurn2);
+
+  // Day grouping places Dec 8 messages under Dec 8 and Dec 9 steering message under Dec 9
+  const grouped = mod.groupTurnsIntoRailNodes(expanded, new Map(), {
+    collapseThreshold: 2,
+    minGroupSize: 2,
+    maxLatestDayUnfolded: 2,
+    recentUnfoldedCount: 1,
+  });
+  assert.equal(grouped.length, 3);
+  assert.equal(grouped[0].kind, 'day');
+  assert.equal(grouped[0].dayKey, '2026-12-08');
+  assert.equal(grouped[0].turns.length, 2);
+  assert.equal(grouped[1].kind, 'turn');
+  assert.equal(grouped[1].item.prompt, '帮我测一下这个 U 盘');
+  assert.equal(grouped[2].kind, 'turn');
+  assert.equal(grouped[2].item.prompt, '需要');
+});
+
+test('expandRailItems preserves base opening turn when only steering nodes are in the loaded window', () => {
+  const tStart = makeLocalTime(2026, 12, 8, 23, 10);
+  const tSteer = makeLocalTime(2026, 12, 9, 10, 0);
+
+  const chatSnapshot = {
+    timeline: { turnOrder: [1], turns: new Map() },
+    locations: { getTurn: () => ['input-message:steer'] },
+    nodes: {
+      get: () => ({
+        key: 'input-message:steer',
+        kind: 'steering',
+        anchorSeq: 50,
+        visibility: 'visible',
+        data: { seq: 50, time: tSteer, content: [{ type: 'text', text: '这么慢吗' }] },
+      }),
+    },
+  };
+
+  const nativeItems = [
+    { turn: 1, prompt: '把我的 sources 移到 E 盘', response: '', anchor: { kind: 'unloaded', seq: 1 } },
+  ];
+  const expanded = mod.expandRailItems(nativeItems, chatSnapshot, null, new Map([[1, tStart]]));
+  assert.equal(expanded.length, 2);
+  assert.equal(expanded[0].prompt, '把我的 sources 移到 E 盘');
+  assert.equal(expanded[0].isSteering, false);
+  assert.equal(expanded[1].prompt, '这么慢吗');
+  assert.equal(expanded[1].isSteering, true);
+});
+
+test('extractMidTurnMessagesFromEvents tracks turn/start boundaries and extracts steering previews', () => {
+  const t1 = makeLocalTime(2026, 12, 8, 23, 10);
+  const t2 = makeLocalTime(2026, 12, 8, 23, 15);
+  const entries = [
+    { event: { seq: 1, type: 'turn/start', time: t1, data: { turn: 1 } } },
+    {
+      event: {
+        seq: 2,
+        type: 'user/message',
+        surfaceOp: 'append',
+        time: t1,
+        data: { id: 'u1', source: { kind: 'user' }, content: [{ type: 'text', text: '主任务' }] },
+      },
+    },
+    {
+      event: {
+        seq: 5,
+        type: 'assistant/message',
+        surfaceOp: 'append',
+        time: t1 + 1000,
+        data: { message: { content: [{ type: 'text', text: '开始执行主任务' }] } },
+      },
+    },
+    {
+      event: {
+        seq: 10,
+        type: 'user/message',
+        surfaceOp: 'append',
+        time: t2,
+        data: { id: 'u2', source: { kind: 'user' }, content: [{ type: 'text', text: '这么慢吗' }] },
+      },
+    },
+    {
+      event: {
+        seq: 12,
+        type: 'assistant/message',
+        surfaceOp: 'append',
+        time: t2 + 1000,
+        data: { message: { content: [{ type: 'text', text: '确实慢得反常' }] } },
+      },
+    },
+    { event: { seq: 15, type: 'turn/end', time: t2 + 2000, data: { turn: 1 } } },
+  ];
+
+  const times = mod.extractTurnTimesFromEvents(entries);
+  assert.equal(times.get(1), t1);
+
+  const mid = mod.extractMidTurnMessagesFromEvents(entries);
+  assert.equal(mid.size, 1);
+  const extras = mid.get(1);
+  assert.equal(extras.length, 1);
+  assert.equal(extras[0].prompt, '这么慢吗');
+  assert.equal(extras[0].response, '确实慢得反常');
+  assert.equal(extras[0].seq, 10);
+  assert.equal(extras[0].time, t2);
+});
+
+test('controller renders steering tick, highlights active steering row, scrolls to DOM row, and supports 1-turn fallback', () => {
+  const doc = createFakeDocument();
+  const storage = createMemoryStorage();
+  const tStart = makeLocalTime(2026, 12, 8, 23, 10);
+  const tSteer = makeLocalTime(2026, 12, 8, 23, 15);
+
+  const outerScroll = doc.createElement('div');
+  outerScroll.setAttribute('data-conversation-scroll', '');
+  outerScroll._rect = { top: 0, bottom: 800, left: 0, right: 1200, width: 1200, height: 800 };
+  outerScroll.clientHeight = 800;
+  outerScroll.scrollTop = 100;
+
+  const chatFrame = doc.createElement('div');
+  const root = doc.createElement('div');
+  const innerScroll = doc.createElement('div');
+  const flow = doc.createElement('div');
+  flow.setAttribute('data-chat-flow', '');
+
+  const row1 = doc.createElement('div');
+  row1.setAttribute('data-chat-node-key', 'input-message:1');
+  row1.setAttribute('data-chat-anchor-key', 'input-message:1');
+  row1._rect = { top: -200, bottom: -150, left: 100, right: 900, width: 800, height: 50 };
+
+  const row2 = doc.createElement('div');
+  row2.setAttribute('data-chat-node-key', 'input-message:2');
+  row2.setAttribute('data-chat-anchor-key', 'input-message:2');
+  row2._rect = { top: 450, bottom: 500, left: 100, right: 900, width: 800, height: 50 };
+
+  flow.appendChild(row1);
+  flow.appendChild(row2);
+  innerScroll.appendChild(flow);
+  root.appendChild(innerScroll);
+  chatFrame.appendChild(root);
+  outerScroll.appendChild(chatFrame);
+  doc.body.appendChild(outerScroll);
+
+  chatFrame.__reactFiber$test = {
+    memoizedProps: { sessionId: 'sess-steer' },
+    return: null,
+  };
+
+  const nodesMap = new Map([
+    [
+      'input-message:1',
+      {
+        key: 'input-message:1',
+        kind: 'user',
+        anchorSeq: 2,
+        visibility: 'visible',
+        data: { seq: 2, time: tStart, content: [{ type: 'text', text: '把我的 sources 移到 E 盘' }] },
+      },
+    ],
+    [
+      'input-message:2',
+      {
+        key: 'input-message:2',
+        kind: 'steering',
+        anchorSeq: 12,
+        visibility: 'visible',
+        data: { seq: 12, messageId: 'm2', time: tSteer, content: [{ type: 'text', text: '这么慢吗' }] },
+      },
+    ],
+    [
+      'assistant-step:1:2',
+      {
+        key: 'assistant-step:1:2',
+        kind: 'assistant-step',
+        anchorSeq: 15,
+        visibility: 'visible',
+        data: { blocks: [{ kind: 'text', text: '确实慢得反常' }] },
+      },
+    ],
+  ]);
+
+  const chatSnap = {
+    timeline: { turnOrder: [1], turns: new Map([[1, { turn: 1, start: { time: tStart } }]]) },
+    locations: { getTurn: () => ['input-message:1', 'input-message:2', 'assistant-step:1:2'] },
+    nodes: { get: (k) => nodesMap.get(k) },
+  };
+
+  const fakeBinding = {
+    eventSource: { getSnapshot: () => ({ entries: [] }), subscribe: () => () => {} },
+    session: { projections: { faceOf: () => ({ subscribe: () => () => {} }) } },
+  };
+
+  const ctx = {
+    sessions: {
+      list: { getSnapshot: () => ({ byId: { 'sess-steer': { id: 'sess-steer', title: 'Steer', retainedBy: { mainView: 1 } } } }) },
+      binding: (id) => (id === 'sess-steer' ? fakeBinding : undefined),
+    },
+    uiConversation: {
+      binding: () => ({
+        snapshot: {
+          getSnapshot: () => ({ views: { get: (k) => (k === 'chat' ? chatSnap : undefined) } }),
+          subscribe: () => () => {},
+        },
+      }),
+    },
+    locale: { current: { getSnapshot: () => 'zh' } },
+  };
+
+  const controller = mod.createController(ctx, { document: doc, storage });
+  controller.syncNow();
+
+  // Even with only 1 turn (no native TurnNavigator), fallback rail mounts with 2 ticks!
+  const st = controller.getState();
+  assert.equal(st.railCount, 1);
+  assert.equal(st.rails[0].isFallback, true);
+  assert.equal(st.rails[0].turnCount, 2);
+  assert.equal(st.rails[0].dotCount, 2);
+
+  const fallbackSlot = chatFrame.children[0];
+  assert.equal(fallbackSlot.className, 'dtr-slot');
+  const dtrFrame = fallbackSlot.children[0];
+  const scroller = dtrFrame.children[0];
+  assert.equal(scroller.children.length, 2);
+
+  // Hover 2nd tick -> shows "这么慢吗" and "确实慢得反常"
+  const steerBtn = scroller.children[1];
+  steerBtn.dispatch('pointerenter');
+  const pop = dtrFrame.children.find((el) => el.className === 'dtr-popover');
+  assert.ok(pop, 'steering popover should open');
+  assert.ok(pop.textContent.includes('这么慢吗'));
+  assert.ok(pop.textContent.includes('确实慢得反常'));
+  assert.ok(pop.textContent.includes('2 / 2'));
+
+  // Clicking steering tick aligns row2 to 24px from scroller top (100 + (450 - 0) - 24 = 526)
+  steerBtn.dispatch('click');
+  assert.equal(outerScroll.scrollTop, 526);
+
+  // Move row2 into reading band -> active highlight moves to steering tick only
+  row2._rect = { top: 24, bottom: 74, left: 100, right: 900, width: 800, height: 50 };
+  controller.syncNow();
+  assert.ok(!scroller.children[0].className.includes('dtr-active'));
+  assert.ok(scroller.children[1].className.includes('dtr-active'));
+
+  controller.dispose();
+  assert.equal(chatFrame.children.find((el) => el.className === 'dtr-slot'), undefined);
 });
 
 let passed = 0;

@@ -42,7 +42,7 @@
 
 | 层级 | 核心组件 | 职责说明 |
 | --- | --- | --- |
-| **日聚合引擎** | `groupTurnsIntoRailNodes` + `computePillHeight` | 当总轮次超过 `collapseThreshold`（默认 12）时，按本地自然日（`YYYY-MM-DD`）将连续轮次合并为固定 `3px` 的右对齐宽条；单轮日期及最近若干轮保持 DSH 原生 `2px` 细横条 |
+| **日聚合与中途插话补齐** | `expandRailItems` + `groupTurnsIntoRailNodes` | 自动补齐同一轮次内中途插话（`steering`）的独立时间轴条目、分段回复摘要与精确时间戳，点击直接定位到该条消息；总条目超过 `collapseThreshold`（默认 12）时按本地自然日合并为固定 `3px` 右对齐宽条，单轮日期及最近若干轮保持 DSH 原生 `2px` 细横条 |
 | **三级时间解析** | `timeline.turns` + `eventSource` + `localStorage` LRU + 只读分页预取 | 优先读取已加载会话的 `turn/start` 精确毫秒时间戳并持久化至本地 LRU 缓存；遇到仅存在于 `turnOutline` 的未加载旧轮次时，后台只读分页补齐时间戳并无缝拆分日期分组，不干扰主对话滚动状态 |
 | **无侵入挂载** | 原生 `.slot` 复用 + Fiber 状态同步 + `MutationObserver` | 在 DSH 原生 `TurnNavigator` 的同一 `.slot` 容器中挂载新时间轴，自动继承 `--dsh-conversation-viewport-height`、`--dsh-composer-height` 与 `@container (max-width: 900px)` 响应规则，点击直接调用原生 `onNavigate` |
 | **交互式悬停卡片** | 延迟关闭防抖 + 16px 隐形桥接 + 视口边界钳制 | 日聚合宽条弹出可滚动的当日轮次清单（含 `HH:MM`、摘要、当前轮高亮）；单轮细横条弹出提问、3 行回复摘要、`idx / total` 与完整日期时间，卡片自动避让顶部边缘与底部输入框 |
@@ -61,7 +61,7 @@
 
 ### 安装插件
 
-可直接从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载最新 `dsh-turn-rail-0.1.4.tgz`，或从源码自行打包：
+可直接从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载最新 `dsh-turn-rail-0.1.5.tgz`，或从源码自行打包：
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **方式一：CLI / Web profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.4.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.5.tgz
 ```
 
 **方式二：Desktop 客户端安装**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.4.tgz
 在客户端 **设置 → 插件 → 从文件安装** 中选择 `.tgz` 包，或在客户端退出后使用内置 CLI 安装并重启：
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.4.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.5.tgz"
 ```
 
 安装重启后即刻自动生效，**无需任何配置**：
@@ -97,6 +97,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.4.tgz
 | **按天自动折叠宽条** | 对话视图右侧时间轴 | 保留 DSH 原生右对齐横条视觉，轮次超过阈值后自动将同日多轮合并为固定 `3px` 高度的克制宽条，保持与单轮一致的 `8px` 间距；悬停或当前所在日期自动向左伸长加深 |
 | **当日交互式悬停卡片** | 宽条左侧浮层 | 展示当日代表性标题（自动跳过 `/compact` 等纯指令）、日期与起止时间段、轮次数及可滚动点击的 `HH:MM` 轮次列表 |
 | **原生细横条与详情卡** | 时间轴底部 / 短对话 | 最新一天的少量轮次（或最近 3 轮）保持 DSH 原生 `2px` 细横条；悬停展示提问标题、3 行回复摘要、`83 / 84` 进度与完整日期时间 |
+| **中途插话完整收录** | 任意长任务运行中 | 自动识别长轮次内发送的中途插话（`steering` 消息），为其生成独立横条、分段回复预览与精确点击定位（即使整段会话仍在第 1 轮内也自动显示时间轴） |
 | **未加载历史按需直跳** | 跨日超长会话 | 完整透传 DSH 原生 `onNavigate`，点击尚未分页加载的早期轮次时自动触发 `loadThrough` 并在时间轴脉冲提示加载态 |
 | **多语言与主题自适应** | 全局前端 | 完整支持 8 门 DSH 语言（`zh / en / ja / de / es / fr / pt / ru`）与原生 `--dsw-alias-*` 亮暗配色变量，窄屏自动隐藏 |
 

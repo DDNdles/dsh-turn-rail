@@ -42,7 +42,7 @@ A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)
 
 | Layer | Core Components | Responsibility |
 | --- | --- | --- |
-| **Day-Grouping Engine** | `groupTurnsIntoRailNodes` + `computePillHeight` | Once total turns exceed `collapseThreshold` (default `12`), merges contiguous turns from the same local calendar day into fixed `3px` right-aligned bars while keeping single-turn days and recent tail turns as native `2px` ticks |
+| **Day-Grouping & Steering Engine** | `expandRailItems` + `groupTurnsIntoRailNodes` | Captures mid-turn `steering` messages with their own segmented response previews, timestamps, and direct DOM scroll; merges contiguous same-day entries into fixed `3px` right-aligned bars once total items exceed `collapseThreshold` (default `12`) |
 | **3-Tier Timestamp Resolution** | `timeline.turns` + `eventSource` + `localStorage` LRU + read-only page prefetch | Reads exact `turn/start` epoch timestamps from loaded session events, caches them in a bounded LRU store, and gently prefetches timestamps for older unloaded turns via read-only `remote.session.page` without disturbing scroll position |
 | **Non-Invasive Mounting** | Native `.slot` host + React fiber sync + `MutationObserver` | Mounts inside DSH's existing `TurnNavigator` `.slot` to inherit viewport measurements and responsive container queries, while delegating every click straight to DSH's native `onNavigate` |
 | **Interactive Popovers** | Close-intent delay + 16px hover bridge + viewport clamping | Merged day bars open a scrollable turn picker (`HH:MM` + prompt + active turn highlight); single ticks show prompt title, 3-line response preview, `idx of total`, and full timestamp |
@@ -61,7 +61,7 @@ A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)
 
 ### Install
 
-Download the latest `dsh-turn-rail-0.1.4.tgz` from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or pack from source:
+Download the latest `dsh-turn-rail-0.1.5.tgz` from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or pack from source:
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Option 1: CLI / Web profile**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.4.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.5.tgz
 ```
 
 **Option 2: Desktop client**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.4.tgz
 Open **Settings → Plugins → Install from file** and pick the `.tgz` archive, or run the bundled CLI after closing Desktop:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.4.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.5.tgz"
 ```
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />
@@ -93,6 +93,7 @@ Open **Settings → Plugins → Install from file** and pick the `.tgz` archive,
 | **Native-Style Day Bars** | Chat right rail | Preserves DSH's right-aligned horizontal bar aesthetic; merges busy days into restrained fixed `3px` bars with matching `8px` spacing once a conversation exceeds 12 turns |
 | **Interactive Day Popover** | Left of hovered bar | Displays a meaningful day headline (skipping bare slash commands like `/compact`), date & time range, turn count, and clickable `HH:MM` rows |
 | **Recent Native Ticks** | Bottom of rail / short chats | Keeps the latest day (up to 5 turns) or most recent 3 turns unfolded as native `2px` ticks; hover shows prompt, 3-line response preview, `83 of 84`, and full date/time |
+| **Mid-Turn Steering Messages** | Long-running turns | Automatically indexes mid-turn `steering` inputs with segmented reply previews, per-message active highlighting, and direct scroll-to-message (even within a single-turn session) |
 | **Lazy History Jump** | Long multi-day chats | Delegates directly to DSH's native `onNavigate`, seamlessly paging unloaded history via `loadThrough` with a subtle pulse indicator |
 | **Themes & 8 Locales** | Client UI | Native `--dsw-alias-*` light/dark support, narrow-viewport container hiding, and 8 locales (`zh / en / ja / de / es / fr / pt / ru`) |
 

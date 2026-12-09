@@ -11,6 +11,10 @@ window.__ModuleLoader__.load({
     const PREFETCH_YIELD_MS = 24;
     const POPOVER_CLOSE_DELAY_MS = 180;
     const SYNC_DEBOUNCE_MS = 32;
+    const PROMPT_PREVIEW_LIMIT = 50;
+    const RESPONSE_PREVIEW_LIMIT = 120;
+    const SCROLL_ALIGN_OFFSET_PX = 24;
+    const PENDING_SCROLL_TTL_MS = 8000;
 
     const DEFAULT_SETTINGS = Object.freeze({
       enabled: true,
@@ -290,6 +294,66 @@ window.__ModuleLoader__.load({
       return text.replace(/\s+/g, ' ').trim();
     }
 
+    function previewTextParts(parts, limit) {
+      let text = '';
+      let unread = false;
+      for (const part of parts) {
+        if (typeof part !== 'string' || !part) continue;
+        if (text.length >= limit * 2) {
+          unread = true;
+          break;
+        }
+        const clipped = part.length > limit * 2;
+        const chunk = clipped ? part.slice(0, limit * 2) : part;
+        text += text === '' ? chunk : ` ${chunk}`;
+        if (clipped) {
+          unread = true;
+          break;
+        }
+      }
+      const normalized = text.replace(/\s+/g, ' ').trim();
+      if (normalized.length > limit - 1) {
+        return `${normalized.slice(0, limit - 1).trimEnd()}…`;
+      }
+      return unread ? `${normalized}…` : normalized;
+    }
+
+    function extractContentTextPreview(content, limit) {
+      if (!Array.isArray(content)) return '';
+      const parts = [];
+      for (const block of content) {
+        if (block && block.type === 'text' && typeof block.text === 'string') {
+          parts.push(block.text);
+        }
+      }
+      return previewTextParts(parts, limit);
+    }
+
+    function extractAssistantBlocksPreview(blocks, limit) {
+      if (!Array.isArray(blocks)) return '';
+      const parts = [];
+      for (const block of blocks) {
+        if (block && block.kind === 'text' && typeof block.text === 'string') {
+          parts.push(block.text);
+        }
+      }
+      return previewTextParts(parts, limit);
+    }
+
+    function getItemKey(item) {
+      if (item && typeof item.navKey === 'string' && item.navKey) return item.navKey;
+      return `turn:${item?.turn ?? 0}`;
+    }
+
+    function resolveItemTime(item, turnTimes) {
+      if (isValidTimeMs(item?.time)) return item.time;
+      if (item?.isSteering) return null;
+      if (!turnTimes) return null;
+      const val =
+        typeof turnTimes.get === 'function' ? turnTimes.get(item?.turn) : turnTimes[item?.turn];
+      return isValidTimeMs(val) ? val : null;
+    }
+
     function pickGroupTitle(group, sessionTitle, locale) {
       let firstNonEmpty = '';
       for (const entry of group.turns) {
@@ -316,7 +380,7 @@ window.__ModuleLoader__.load({
     function makeTurnNode(item, index, total, time) {
       return {
         kind: 'turn',
-        id: `turn:${item.turn}`,
+        id: getItemKey(item),
         item,
         index,
         total,
@@ -333,11 +397,11 @@ window.__ModuleLoader__.load({
           if (endTime === null || entry.time > endTime) endTime = entry.time;
         }
       }
-      const firstTurn = entries[0]?.item?.turn ?? 0;
-      const lastTurn = entries[entries.length - 1]?.item?.turn ?? firstTurn;
+      const firstKey = getItemKey(entries[0]?.item);
+      const lastKey = getItemKey(entries[entries.length - 1]?.item ?? entries[0]?.item);
       return {
         kind: 'day',
-        id: `day:${dayKey ?? 'unknown'}:${firstTurn}-${lastTurn}`,
+        id: `day:${dayKey ?? 'unknown'}:${firstKey}..${lastKey}`,
         dayKey,
         dateMs: startTime,
         startTime,
@@ -358,21 +422,18 @@ window.__ModuleLoader__.load({
       if (!Array.isArray(items) || items.length < 2) return [];
       const settings = sanitizeSettings(rawSettings);
       const total = items.length;
-      const getTime = (turn) => {
-        if (!turnTimes) return null;
-        const val = typeof turnTimes.get === 'function' ? turnTimes.get(turn) : turnTimes[turn];
-        return isValidTimeMs(val) ? val : null;
-      };
 
       if (!settings.enabled || total <= settings.collapseThreshold) {
-        return items.map((item, index) => makeTurnNode(item, index, total, getTime(item.turn)));
+        return items.map((item, index) =>
+          makeTurnNode(item, index, total, resolveItemTime(item, turnTimes)),
+        );
       }
 
       // Partition chronologically into contiguous local-day runs.
       const runs = [];
       for (let index = 0; index < total; index += 1) {
         const item = items[index];
-        const time = getTime(item.turn);
+        const time = resolveItemTime(item, turnTimes);
         const dayKey = getLocalDayKey(time);
         const entry = { item, index, time };
         const prev = runs[runs.length - 1];
@@ -550,22 +611,418 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function isValidTurnNumber(val) {
+      return typeof val === 'number' && Number.isSafeInteger(val) && val >= 0;
+    }
+
+    function isHumanUserMessageEvent(event) {
+      if (!event || event.type !== 'user/message') return false;
+      if (event.surfaceOp !== undefined && event.surfaceOp !== 'append') return false;
+      const sourceKind = event.data?.source?.kind;
+      return sourceKind === undefined || sourceKind === 'user';
+    }
+
     function extractTurnTimesFromEvents(entries) {
       const times = new Map();
       if (!Array.isArray(entries)) return times;
+      let currentTurn = null;
       for (const record of entries) {
         const event = record?.event ?? record;
         if (!event || typeof event !== 'object') continue;
-        if (!isValidTimeMs(event.time)) continue;
-        const turn = event.data?.turn;
-        if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 0) continue;
-        if (event.type === 'turn/start') {
-          times.set(turn, event.time);
-        } else if (event.type === 'user/message' && !times.has(turn)) {
+        const explicitTurn = isValidTurnNumber(event.data?.turn) ? event.data.turn : null;
+        if (event.type === 'turn/start' && explicitTurn !== null) {
+          currentTurn = explicitTurn;
+          if (isValidTimeMs(event.time)) times.set(explicitTurn, event.time);
+          continue;
+        }
+        if (event.type === 'turn/end' && explicitTurn !== null) {
+          if (currentTurn === explicitTurn) currentTurn = null;
+          continue;
+        }
+        const turn = explicitTurn ?? currentTurn;
+        if (turn === null || !isValidTimeMs(event.time)) continue;
+        if (event.type === 'user/message' && !times.has(turn)) {
           times.set(turn, event.time);
         }
       }
       return times;
+    }
+
+    /**
+     * Extract mid-turn human messages (2nd+ user/message within the same turn,
+     * i.e. steering inputs) along with their timestamps and following assistant
+     * preview from raw event logs (used for unloaded history prefetch & fallback).
+     */
+    function extractMidTurnMessagesFromEvents(entries) {
+      const byTurn = new Map();
+      if (!Array.isArray(entries)) return byTurn;
+
+      const humanBuckets = new Map(); // turn -> Array<{ seq, messageId, time, prompt, response }>
+      let currentTurn = null;
+
+      for (const record of entries) {
+        const event = record?.event ?? record;
+        if (!event || typeof event !== 'object') continue;
+        const explicitTurn = isValidTurnNumber(event.data?.turn) ? event.data.turn : null;
+
+        if (event.type === 'turn/start' && explicitTurn !== null) {
+          currentTurn = explicitTurn;
+          continue;
+        }
+        if (event.type === 'turn/end' && explicitTurn !== null) {
+          if (currentTurn === explicitTurn) currentTurn = null;
+          continue;
+        }
+
+        const turn = explicitTurn ?? currentTurn;
+        if (turn === null) continue;
+
+        if (isHumanUserMessageEvent(event) && event.data?.source?.kind === 'user') {
+          let list = humanBuckets.get(turn);
+          if (!list) {
+            list = [];
+            humanBuckets.set(turn, list);
+          }
+          const seq = isValidTurnNumber(event.seq) ? event.seq : null;
+          const messageId = event.data?.id !== undefined ? String(event.data.id) : null;
+          const prompt = extractContentTextPreview(event.data?.content, PROMPT_PREVIEW_LIMIT);
+          const time = isValidTimeMs(event.time) ? event.time : null;
+          list.push({ turn, seq, messageId, time, prompt, response: '' });
+          continue;
+        }
+
+        if (event.type === 'assistant/message') {
+          const list = humanBuckets.get(turn);
+          if (list && list.length > 0) {
+            const resp = extractContentTextPreview(
+              event.data?.message?.content,
+              RESPONSE_PREVIEW_LIMIT,
+            );
+            if (resp) {
+              list[list.length - 1].response = resp;
+            }
+          }
+        }
+      }
+
+      for (const [turn, list] of humanBuckets.entries()) {
+        if (list.length > 1) {
+          byTurn.set(turn, list.slice(1));
+        }
+      }
+      return byTurn;
+    }
+
+    function getChatSnapshotFromBinding(ctx, sessionId) {
+      if (!sessionId || typeof ctx?.sessions?.binding !== 'function') return null;
+      let binding;
+      try {
+        binding = ctx.sessions.binding(sessionId);
+      } catch {
+        return null;
+      }
+      if (!binding) return null;
+      try {
+        const uiConv = ctx?.get?.('uiConversation') ?? ctx?.uiConversation;
+        const conv = uiConv?.binding?.(binding);
+        if (!conv) return null;
+        const snap = conv.snapshot?.getSnapshot?.();
+        return snap?.views?.get?.('chat') ?? conv.target?.('chat')?.getSnapshot?.() ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    function isVisibleNode(node) {
+      if (!node || typeof node !== 'object') return false;
+      return node.visibility === undefined || node.visibility === 'visible';
+    }
+
+    function isHumanChatNode(node) {
+      return isVisibleNode(node) && (node.kind === 'user' || node.kind === 'steering');
+    }
+
+    /**
+     * Expand native per-turn items so mid-turn human messages (`steering` or
+     * additional `user` nodes within a single turn) appear as their own
+     * navigable timeline entries with per-segment response previews and true
+     * timestamps.
+     */
+    function expandRailItems(baseItems, chatSnapshot, midTurnByTurn, turnTimes) {
+      const normalizedBase = Array.isArray(baseItems) ? baseItems : [];
+      const hasChat =
+        chatSnapshot &&
+        typeof chatSnapshot.locations?.getTurn === 'function' &&
+        typeof chatSnapshot.nodes?.get === 'function';
+
+      // Synthesize base turn list when native TurnNavigator did not mount (< 2 turns,
+      // e.g. a single long-running turn that already has steering messages).
+      let seedItems = normalizedBase;
+      if (seedItems.length === 0 && hasChat) {
+        const turnOrder = Array.isArray(chatSnapshot.timeline?.turnOrder)
+          ? chatSnapshot.timeline.turnOrder
+          : [];
+        seedItems = turnOrder.map((turn) => ({
+          turn,
+          prompt: '',
+          response: '',
+          anchor: { kind: 'loaded', key: '' },
+        }));
+      }
+
+      if (seedItems.length === 0) return [];
+
+      const expanded = [];
+
+      for (const base of seedItems) {
+        const turn = base.turn;
+        const baseTurnTime =
+          resolveItemTime(base, turnTimes) ??
+          (isValidTimeMs(chatSnapshot?.timeline?.turns?.get?.(turn)?.start?.time)
+            ? chatSnapshot.timeline.turns.get(turn).start.time
+            : null);
+
+        if (hasChat) {
+          const keys = chatSnapshot.locations.getTurn(turn);
+          if (Array.isArray(keys) && keys.length > 0) {
+            const turnNodes = [];
+            const humanIndices = [];
+            for (const key of keys) {
+              const node = chatSnapshot.nodes.get(key);
+              if (!isVisibleNode(node)) continue;
+              const idx = turnNodes.length;
+              turnNodes.push(node);
+              if (isHumanChatNode(node)) {
+                humanIndices.push(idx);
+              }
+            }
+
+            if (humanIndices.length >= 1) {
+              const firstHuman = turnNodes[humanIndices[0]];
+              const firstIsOpeningUser =
+                firstHuman.kind === 'user' ||
+                (base.anchor?.kind === 'loaded' &&
+                  base.anchor.key &&
+                  firstHuman.key === base.anchor.key) ||
+                (!base.prompt && base.anchor?.kind !== 'unloaded');
+
+              if (!firstIsOpeningUser) {
+                // Opening user message of this turn is outside the loaded window;
+                // preserve the base turn item first, then append all loaded steering nodes.
+                expanded.push({
+                  ...base,
+                  navKey: `turn:${turn}`,
+                  isSteering: false,
+                  ...(isValidTimeMs(baseTurnTime) ? { time: baseTurnTime } : {}),
+                });
+                for (let h = 0; h < humanIndices.length; h += 1) {
+                  const startIdx = humanIndices[h];
+                  const endIdx =
+                    h + 1 < humanIndices.length ? humanIndices[h + 1] : turnNodes.length;
+                  const humanNode = turnNodes[startIdx];
+                  let segResponse = '';
+                  for (let j = endIdx - 1; j > startIdx; j -= 1) {
+                    const candidate = turnNodes[j];
+                    if (candidate.kind === 'assistant-step') {
+                      const text = extractAssistantBlocksPreview(
+                        candidate.data?.blocks,
+                        RESPONSE_PREVIEW_LIMIT,
+                      );
+                      if (text) {
+                        segResponse = text;
+                        break;
+                      }
+                    }
+                  }
+                  const nodePrompt = extractContentTextPreview(
+                    humanNode.data?.content,
+                    PROMPT_PREVIEW_LIMIT,
+                  );
+                  const nodeTime = isValidTimeMs(humanNode.data?.time)
+                    ? humanNode.data.time
+                    : null;
+                  const nodeKey = typeof humanNode.key === 'string' ? humanNode.key : '';
+                  const nodeSeq = isValidTurnNumber(humanNode.data?.seq)
+                    ? humanNode.data.seq
+                    : isValidTurnNumber(humanNode.anchorSeq)
+                      ? humanNode.anchorSeq
+                      : null;
+                  expanded.push({
+                    turn,
+                    navKey: nodeKey ? `node:${nodeKey}` : `seq:${nodeSeq ?? `${turn}-s${h}`}`,
+                    isSteering: true,
+                    seq: nodeSeq,
+                    messageId:
+                      humanNode.data?.messageId !== undefined
+                        ? String(humanNode.data.messageId)
+                        : null,
+                    prompt: nodePrompt,
+                    response: segResponse,
+                    time: nodeTime,
+                    anchor: nodeKey
+                      ? { kind: 'loaded', key: nodeKey }
+                      : { kind: 'unloaded', seq: nodeSeq ?? 0 },
+                  });
+                }
+                continue;
+              }
+
+              if (humanIndices.length >= 2) {
+                for (let h = 0; h < humanIndices.length; h += 1) {
+                  const startIdx = humanIndices[h];
+                  const endIdx =
+                    h + 1 < humanIndices.length ? humanIndices[h + 1] : turnNodes.length;
+                  const humanNode = turnNodes[startIdx];
+
+                  let segResponse = '';
+                  for (let j = endIdx - 1; j > startIdx; j -= 1) {
+                    const candidate = turnNodes[j];
+                    if (candidate.kind === 'assistant-step') {
+                      const text = extractAssistantBlocksPreview(
+                        candidate.data?.blocks,
+                        RESPONSE_PREVIEW_LIMIT,
+                      );
+                      if (text) {
+                        segResponse = text;
+                        break;
+                      }
+                    }
+                  }
+
+                  const nodePrompt = extractContentTextPreview(
+                    humanNode.data?.content,
+                    PROMPT_PREVIEW_LIMIT,
+                  );
+                  const nodeTime = isValidTimeMs(humanNode.data?.time)
+                    ? humanNode.data.time
+                    : h === 0
+                      ? baseTurnTime
+                      : null;
+                  const nodeKey =
+                    typeof humanNode.key === 'string' && humanNode.key
+                      ? humanNode.key
+                      : base.anchor?.key ?? '';
+                  const nodeSeq = isValidTurnNumber(humanNode.data?.seq)
+                    ? humanNode.data.seq
+                    : isValidTurnNumber(humanNode.anchorSeq)
+                      ? humanNode.anchorSeq
+                      : null;
+
+                  if (h === 0) {
+                    expanded.push({
+                      ...base,
+                      navKey: `turn:${turn}`,
+                      isSteering: false,
+                      seq: nodeSeq,
+                      prompt: nodePrompt || base.prompt || '',
+                      response: segResponse,
+                      time: nodeTime,
+                      anchor: nodeKey ? { kind: 'loaded', key: nodeKey } : base.anchor,
+                    });
+                  } else {
+                    expanded.push({
+                      turn,
+                      navKey: nodeKey ? `node:${nodeKey}` : `seq:${nodeSeq ?? `${turn}-${h}`}`,
+                      isSteering: true,
+                      seq: nodeSeq,
+                      messageId:
+                        humanNode.data?.messageId !== undefined
+                          ? String(humanNode.data.messageId)
+                          : null,
+                      prompt: nodePrompt,
+                      response: segResponse,
+                      time: nodeTime,
+                      anchor: nodeKey
+                        ? { kind: 'loaded', key: nodeKey }
+                        : { kind: 'unloaded', seq: nodeSeq ?? 0 },
+                    });
+                  }
+                }
+                continue;
+              }
+
+              const humanNode = turnNodes[humanIndices[0]];
+              const nodePrompt = extractContentTextPreview(
+                humanNode.data?.content,
+                PROMPT_PREVIEW_LIMIT,
+              );
+              let resp = base.response || '';
+              if (!resp) {
+                for (let j = turnNodes.length - 1; j > humanIndices[0]; j -= 1) {
+                  const candidate = turnNodes[j];
+                  if (candidate.kind === 'assistant-step') {
+                    const text = extractAssistantBlocksPreview(
+                      candidate.data?.blocks,
+                      RESPONSE_PREVIEW_LIMIT,
+                    );
+                    if (text) {
+                      resp = text;
+                      break;
+                    }
+                  }
+                }
+              }
+              const nodeTime = isValidTimeMs(humanNode.data?.time)
+                ? humanNode.data.time
+                : baseTurnTime;
+              const nodeKey =
+                typeof humanNode.key === 'string' && humanNode.key
+                  ? humanNode.key
+                  : base.anchor?.key ?? '';
+              expanded.push({
+                ...base,
+                navKey: `turn:${turn}`,
+                isSteering: false,
+                prompt: base.prompt || nodePrompt || '',
+                response: resp,
+                time: nodeTime,
+                anchor:
+                  base.anchor?.kind === 'loaded' && base.anchor.key
+                    ? base.anchor
+                    : nodeKey
+                      ? { kind: 'loaded', key: nodeKey }
+                      : base.anchor,
+              });
+              continue;
+            }
+          }
+        }
+
+        // Unloaded turn or no ChatSnapshot loaded nodes: include any mid-turn
+        // steering messages discovered from eventSource / background prefetch.
+        expanded.push({
+          ...base,
+          navKey: getItemKey(base),
+          isSteering: false,
+          ...(isValidTimeMs(baseTurnTime) ? { time: baseTurnTime } : {}),
+        });
+
+        const extraList = midTurnByTurn?.get?.(turn);
+        if (Array.isArray(extraList) && extraList.length > 0) {
+          for (let i = 0; i < extraList.length; i += 1) {
+            const extra = extraList[i];
+            const seq = isValidTurnNumber(extra.seq) ? extra.seq : null;
+            expanded.push({
+              turn,
+              navKey:
+                seq !== null
+                  ? `seq:${seq}`
+                  : extra.messageId
+                    ? `msg:${extra.messageId}`
+                    : `steer:${turn}:${i}`,
+              isSteering: true,
+              seq,
+              messageId: extra.messageId ?? null,
+              prompt: extra.prompt ?? '',
+              response: extra.response ?? '',
+              time: isValidTimeMs(extra.time) ? extra.time : null,
+              anchor: { kind: 'unloaded', seq: seq ?? base.anchor?.seq ?? 0 },
+            });
+          }
+        }
+      }
+
+      return expanded;
     }
 
     function extractTurnTimesFromBinding(ctx, sessionId) {
@@ -582,7 +1039,9 @@ window.__ModuleLoader__.load({
       try {
         const uiConv = ctx?.get?.('uiConversation') ?? ctx?.uiConversation;
         const conv = uiConv?.binding?.(binding);
-        const timeline = conv?.snapshot?.getSnapshot?.()?.timeline;
+        const convSnap = conv?.snapshot?.getSnapshot?.();
+        const chatSnap = convSnap?.views?.get?.('chat') ?? conv?.target?.('chat')?.getSnapshot?.();
+        const timeline = chatSnap?.timeline ?? convSnap?.timeline;
         if (timeline?.turns && typeof timeline.turns.values === 'function') {
           for (const turn of timeline.turns.values()) {
             const ms = turn?.start?.time;
@@ -720,11 +1179,212 @@ window.__ModuleLoader__.load({
       return found;
     }
 
+    function preferredScrollBehavior() {
+      try {
+        if (
+          typeof matchMedia === 'function' &&
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          return 'auto';
+        }
+      } catch {
+        // Ignore matchMedia errors.
+      }
+      return 'smooth';
+    }
+
+    function readSessionIdFromElement(element, ctx) {
+      let fiber = getReactFiber(element);
+      let hops = 0;
+      while (fiber && hops < 32) {
+        const props = fiber.memoizedProps;
+        if (props && typeof props === 'object' && typeof props.sessionId === 'string' && props.sessionId) {
+          return props.sessionId;
+        }
+        fiber = fiber.return;
+        hops += 1;
+      }
+      try {
+        const byId = ctx?.sessions?.list?.getSnapshot?.()?.byId;
+        if (byId && typeof byId === 'object') {
+          for (const summary of Object.values(byId)) {
+            if (summary && (summary.retainedBy?.mainView ?? 0) > 0) {
+              return summary.id;
+            }
+          }
+        }
+      } catch {
+        // Ignore session list lookup failure.
+      }
+      return null;
+    }
+
+    function findChatRootForAnchor(el) {
+      if (!el) return null;
+      let cur = el;
+      for (let i = 0; i < 6 && cur; i += 1) {
+        if (typeof cur.querySelector === 'function' && cur.querySelector('[data-chat-flow]')) {
+          return cur;
+        }
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function findChatScroller(chatRoot) {
+      if (!chatRoot) return null;
+      if (typeof chatRoot.closest === 'function') {
+        const outer = chatRoot.closest('[data-conversation-scroll]');
+        if (outer) return outer;
+      }
+      const flow = chatRoot.querySelector?.('[data-chat-flow]');
+      if (flow?.parentElement) return flow.parentElement;
+      return null;
+    }
+
+    function findChatNodeRow(chatRoot, anchorKey) {
+      if (!chatRoot || !anchorKey || typeof chatRoot.querySelectorAll !== 'function') return null;
+      const rows = chatRoot.querySelectorAll('[data-chat-node-key], [data-chat-anchor-key]');
+      let fallback = null;
+      for (const row of rows) {
+        if (row.hasAttribute?.('hidden')) continue;
+        const nodeKey = row.getAttribute?.('data-chat-node-key');
+        const aKey = row.getAttribute?.('data-chat-anchor-key');
+        if (nodeKey === anchorKey || aKey === anchorKey) return row;
+        if (!fallback && nodeKey === anchorKey) fallback = row;
+      }
+      return fallback;
+    }
+
+    function scrollToChatNode(chatRoot, item) {
+      const key = item?.anchor?.kind === 'loaded' ? item.anchor.key : null;
+      if (!chatRoot || !key) return false;
+      const row = findChatNodeRow(chatRoot, key);
+      if (!row) return false;
+      const scroller = findChatScroller(chatRoot);
+      if (!scroller) {
+        if (typeof row.scrollIntoView === 'function') {
+          row.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
+          return true;
+        }
+        return false;
+      }
+
+      const alignNow = () => {
+        try {
+          const rowRect = row.getBoundingClientRect?.();
+          const scrollerRect = scroller.getBoundingClientRect?.();
+          if (!rowRect || !scrollerRect) return false;
+          const targetTop = Math.max(
+            0,
+            (scroller.scrollTop ?? 0) + (rowRect.top - scrollerRect.top) - SCROLL_ALIGN_OFFSET_PX,
+          );
+          if (typeof scroller.scrollTo === 'function') {
+            scroller.scrollTo({ top: targetTop, behavior: preferredScrollBehavior() });
+          } else {
+            scroller.scrollTop = targetTop;
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      // Defensive: if a mid-turn row were ever folded inside turn-process, expand first.
+      if (row.hasAttribute?.('data-turn-process-hidden')) {
+        const toggle = chatRoot.querySelector?.(`[data-turn-process="${item.turn}"]`);
+        if (toggle && typeof toggle.click === 'function') {
+          toggle.click();
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => alignNow());
+          } else {
+            setTimeout(alignNow, 16);
+          }
+          return true;
+        }
+      }
+
+      return alignNow();
+    }
+
+    /**
+     * Determine which expanded item is currently active in the viewport.
+     * When the active turn contains multiple human messages (e.g. steering),
+     * measure their DOM positions against DSH's reading line to highlight the
+     * exact active message instead of lighting up every message in the turn.
+     */
+    function resolveActiveNavKey(items, activeTurn, chatRoot) {
+      if (!Array.isArray(items) || items.length === 0) return null;
+      const candidates =
+        activeTurn !== null && activeTurn !== undefined
+          ? items.filter((it) => it.turn === activeTurn)
+          : items;
+      if (candidates.length === 0) return null;
+      if (candidates.length === 1 && activeTurn !== null && activeTurn !== undefined) {
+        return getItemKey(candidates[0]);
+      }
+
+      const scroller = findChatScroller(chatRoot);
+      const scrollerRect = scroller?.getBoundingClientRect?.();
+      if (!scroller || !scrollerRect) {
+        return getItemKey(candidates[0]);
+      }
+
+      const viewH = scroller.clientHeight || scrollerRect.height || 0;
+      const line = scrollerRect.top + Math.min(96, viewH * 0.2) + 2;
+      let chosen = candidates[0];
+      let sawPositionedRow = false;
+
+      for (const candidate of candidates) {
+        if (candidate.anchor?.kind !== 'loaded' || !candidate.anchor.key) continue;
+        const row = findChatNodeRow(chatRoot, candidate.anchor.key);
+        const rect = row?.getBoundingClientRect?.();
+        if (!rect) continue;
+        sawPositionedRow = true;
+        if (rect.top <= line) {
+          chosen = candidate;
+        }
+      }
+
+      return sawPositionedRow ? getItemKey(chosen) : getItemKey(candidates[0]);
+    }
+
+    function findFallbackChatFrames(doc, coveredRoots) {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+      const frames = [];
+      const seen = new Set();
+      const flows = doc.querySelectorAll('[data-chat-flow]');
+      for (const flow of flows) {
+        // Walk up from [data-chat-flow] (.column) -> .scroll -> .root -> .frame
+        const chatFrame = flow.parentElement?.parentElement?.parentElement ?? flow.parentElement;
+        if (!chatFrame || seen.has(chatFrame) || coveredRoots.has(chatFrame)) continue;
+        seen.add(chatFrame);
+        frames.push(chatFrame);
+      }
+      return frames;
+    }
+
     const RAIL_CSS = `
 [data-dsh-turn-rail-native-hidden="1"] {
   visibility: hidden !important;
   pointer-events: none !important;
   opacity: 0 !important;
+}
+
+.dtr-slot {
+  z-index: 7;
+  height: 0;
+  padding-inline: calc(var(--dsh-composer-side-clearance, 0px) + 16px);
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  container-type: inline-size;
+}
+
+[data-conversation-scroll] .dtr-slot {
+  position: sticky;
 }
 
 .dtr-frame {
@@ -1074,9 +1734,52 @@ window.__ModuleLoader__.load({
       let syncTimer = null;
 
       const timeCache = createTurnTimeCache(storage);
-      const mountedRails = new Map(); // nativeNav -> RailInstance
+      const midTurnCache = new Map(); // sessionId -> Map<turn, Array<extra>>
+      const mountedRails = new Map(); // mountTarget (nativeNav | chatFrame) -> RailInstance
       const prefetching = new Map(); // sessionId -> { baseSeq, controller }
       const sessionUnsubs = new Map(); // sessionId -> () => void
+
+      const mergeMidTurnMessages = (sessionId, discoveredByTurn) => {
+        if (!sessionId || !discoveredByTurn || discoveredByTurn.size === 0) return false;
+        let byTurn = midTurnCache.get(sessionId);
+        if (!byTurn) {
+          byTurn = new Map();
+          midTurnCache.set(sessionId, byTurn);
+        }
+        let changed = false;
+        for (const [turn, list] of discoveredByTurn.entries()) {
+          if (!Array.isArray(list) || list.length === 0) continue;
+          const existing = byTurn.get(turn) ?? [];
+          const byKey = new Map();
+          for (const entry of existing) {
+            const k = entry.seq !== null ? `s:${entry.seq}` : `m:${entry.messageId ?? entry.prompt}`;
+            byKey.set(k, entry);
+          }
+          for (const entry of list) {
+            const k = entry.seq !== null ? `s:${entry.seq}` : `m:${entry.messageId ?? entry.prompt}`;
+            const prev = byKey.get(k);
+            if (!prev) {
+              byKey.set(k, entry);
+              changed = true;
+            } else if (
+              (!prev.response && entry.response) ||
+              (!prev.prompt && entry.prompt) ||
+              (!prev.time && entry.time)
+            ) {
+              byKey.set(k, {
+                ...prev,
+                prompt: prev.prompt || entry.prompt,
+                response: prev.response || entry.response,
+                time: prev.time ?? entry.time,
+              });
+              changed = true;
+            }
+          }
+          const merged = [...byKey.values()].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+          byTurn.set(turn, merged);
+        }
+        return changed;
+      };
 
       const getSessionTitle = (sessionId) => {
         try {
@@ -1087,8 +1790,11 @@ window.__ModuleLoader__.load({
       };
 
       const ensureSessionSubscription = (sessionId) => {
-        if (!sessionId || sessionUnsubs.has(sessionId)) return;
+        if (!sessionId) return;
         if (typeof ctx?.sessions?.binding !== 'function') return;
+        const existing = sessionUnsubs.get(sessionId);
+        if (existing && existing.hasConvSub) return;
+
         let binding;
         try {
           binding = ctx.sessions.binding(sessionId);
@@ -1096,32 +1802,40 @@ window.__ModuleLoader__.load({
           return;
         }
         if (!binding) return;
-        const unsubs = [];
-        try {
-          if (typeof binding.eventSource?.subscribe === 'function') {
-            unsubs.push(binding.eventSource.subscribe(() => scheduleSync()));
-          }
-        } catch {
-          // Ignore subscribe error.
-        }
-        try {
-          const outlineFace = binding.session?.projections?.faceOf?.('turnOutline');
-          if (typeof outlineFace?.subscribe === 'function') {
-            unsubs.push(outlineFace.subscribe(() => scheduleSync()));
-          }
-        } catch {
-          // Ignore projection subscribe error.
-        }
-        if (unsubs.length > 0) {
-          sessionUnsubs.set(sessionId, () => {
-            for (const u of unsubs) {
-              try {
-                u();
-              } catch {
-                // Ignore unsubscribe error.
-              }
+
+        const record = existing ?? { unsubs: [], hasBaseSub: false, hasConvSub: false };
+        if (!record.hasBaseSub) {
+          record.hasBaseSub = true;
+          try {
+            if (typeof binding.eventSource?.subscribe === 'function') {
+              record.unsubs.push(binding.eventSource.subscribe(() => scheduleSync()));
             }
-          });
+          } catch {
+            // Ignore subscribe error.
+          }
+          try {
+            const outlineFace = binding.session?.projections?.faceOf?.('turnOutline');
+            if (typeof outlineFace?.subscribe === 'function') {
+              record.unsubs.push(outlineFace.subscribe(() => scheduleSync()));
+            }
+          } catch {
+            // Ignore projection subscribe error.
+          }
+        }
+        if (!record.hasConvSub) {
+          try {
+            const uiConv = ctx?.get?.('uiConversation') ?? ctx?.uiConversation;
+            const conv = uiConv?.binding?.(binding);
+            if (typeof conv?.snapshot?.subscribe === 'function') {
+              record.unsubs.push(conv.snapshot.subscribe(() => scheduleSync()));
+              record.hasConvSub = true;
+            }
+          } catch {
+            // Ignore uiConversation subscribe error.
+          }
+        }
+        if (record.unsubs.length > 0 && !existing) {
+          sessionUnsubs.set(sessionId, record);
         }
       };
 
@@ -1187,11 +1901,16 @@ window.__ModuleLoader__.load({
 
             const records = Array.isArray(res.value.records) ? res.value.records : [];
             const discovered = extractTurnTimesFromEvents(records);
+            let changed = false;
             if (discovered.size > 0) {
-              const changed = timeCache.setMany(sessionId, discovered.entries());
+              changed = timeCache.setMany(sessionId, discovered.entries()) || changed;
               for (const turn of discovered.keys()) missingTurns.delete(turn);
-              if (changed) scheduleSync();
             }
+            const midTurns = extractMidTurnMessagesFromEvents(records);
+            if (midTurns.size > 0) {
+              changed = mergeMidTurnMessages(sessionId, midTurns) || changed;
+            }
+            if (changed) scheduleSync();
 
             if (missingTurns.size === 0 || !res.value.hasMore || records.length === 0) return;
             const firstSeq = records[0]?.event?.seq;
@@ -1213,16 +1932,39 @@ window.__ModuleLoader__.load({
           });
       };
 
-      const mountRail = (nativeNav) => {
-        const slot = nativeNav.parentElement;
-        if (!slot || !doc) return null;
+      const mountRail = (mountTarget, mountOpts = {}) => {
+        const isFallback = Boolean(mountOpts.isFallback);
+        const nativeNav = isFallback ? null : mountTarget;
+        const chatRoot = isFallback ? mountTarget : findChatRootForAnchor(nativeNav);
+        if (!doc) return null;
 
-        const prevHiddenAttr = nativeNav.getAttribute('data-dsh-turn-rail-native-hidden');
-        const prevAriaHidden = nativeNav.getAttribute('aria-hidden');
-        const prevInert = nativeNav.hasAttribute('inert');
-        nativeNav.setAttribute('data-dsh-turn-rail-native-hidden', '1');
-        nativeNav.setAttribute('aria-hidden', 'true');
-        nativeNav.setAttribute('inert', '');
+        let slot = null;
+        let ownSlot = null;
+        let prevHiddenAttr = null;
+        let prevAriaHidden = null;
+        let prevInert = false;
+
+        if (isFallback) {
+          ownSlot = doc.createElement('div');
+          ownSlot.className = 'dtr-slot';
+          ownSlot.setAttribute('data-dsh-turn-rail', '1');
+          ownSlot.setAttribute('data-dsh-turn-rail-slot', '1');
+          if (typeof mountTarget.insertBefore === 'function' && mountTarget.firstChild) {
+            mountTarget.insertBefore(ownSlot, mountTarget.firstChild);
+          } else {
+            mountTarget.appendChild(ownSlot);
+          }
+          slot = ownSlot;
+        } else {
+          slot = nativeNav.parentElement;
+          if (!slot) return null;
+          prevHiddenAttr = nativeNav.getAttribute('data-dsh-turn-rail-native-hidden');
+          prevAriaHidden = nativeNav.getAttribute('aria-hidden');
+          prevInert = nativeNav.hasAttribute('inert');
+          nativeNav.setAttribute('data-dsh-turn-rail-native-hidden', '1');
+          nativeNav.setAttribute('aria-hidden', 'true');
+          nativeNav.setAttribute('inert', '');
+        }
 
         const frame = doc.createElement('nav');
         frame.className = 'dtr-frame';
@@ -1236,13 +1978,76 @@ window.__ModuleLoader__.load({
 
         let currentNodes = [];
         let currentState = null;
+        let currentActiveNavKey = null;
         let currentLocale = resolveLocale(ctx);
         let hoveredNodeId = null;
         let pointerInside = false;
         let closeTimer = null;
         let popoverEl = null;
-        let lastActiveTurn = null;
+        let lastActiveNavKey = null;
         let lastNodeSignature = '';
+        let pendingScroll = null;
+        let chatScrollerEl = null;
+        let scrollRaf = null;
+
+        const handleChatScroll = () => {
+          if (scrollRaf !== null) return;
+          const run = () => {
+            scrollRaf = null;
+            if (!disposed) render();
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            scrollRaf = requestAnimationFrame(run);
+          } else {
+            scrollRaf = setTimeout(run, 16);
+          }
+        };
+
+        const syncChatScrollListener = (needed) => {
+          const target = needed ? findChatScroller(chatRoot) : null;
+          if (target === chatScrollerEl) return;
+          if (chatScrollerEl) {
+            chatScrollerEl.removeEventListener('scroll', handleChatScroll);
+            chatScrollerEl = null;
+          }
+          if (target && typeof target.addEventListener === 'function') {
+            chatScrollerEl = target;
+            chatScrollerEl.addEventListener('scroll', handleChatScroll, { passive: true });
+          }
+        };
+
+        const navigateToItem = (item) => {
+          if (!item) return;
+          const root = chatRoot ?? findChatRootForAnchor(frame);
+
+          if (!item.isSteering && typeof currentState?.onNavigate === 'function') {
+            pendingScroll = null;
+            currentState.onNavigate(item);
+            return;
+          }
+
+          if (item.anchor?.kind === 'loaded') {
+            pendingScroll = null;
+            const scrolled = scrollToChatNode(root, item);
+            if (scrolled) {
+              scheduleSync();
+              return;
+            }
+          }
+
+          if (item.isSteering && item.anchor?.kind === 'unloaded') {
+            pendingScroll = {
+              turn: item.turn,
+              seq: item.seq ?? item.anchor.seq ?? null,
+              messageId: item.messageId ?? null,
+              expiresAt: nowFn() + PENDING_SCROLL_TTL_MS,
+            };
+          }
+
+          if (typeof currentState?.onNavigate === 'function') {
+            currentState.onNavigate(item);
+          }
+        };
 
         const updateScrollerFades = () => {
           if (!scroller) return;
@@ -1337,7 +2142,7 @@ window.__ModuleLoader__.load({
           });
 
           const strings = getStrings(currentLocale);
-          const activeTurn = currentState?.activeTurn ?? null;
+          const activeKey = currentActiveNavKey;
 
           if (node.kind === 'day') {
             const titleEl = doc.createElement('div');
@@ -1359,7 +2164,7 @@ window.__ModuleLoader__.load({
               const row = doc.createElement('button');
               row.type = 'button';
               row.className = 'dtr-pop-row';
-              const isRowActive = entry.item.turn === activeTurn;
+              const isRowActive = activeKey !== null && getItemKey(entry.item) === activeKey;
               if (isRowActive) {
                 row.setAttribute('data-active', '1');
                 activeRowEl = row;
@@ -1380,7 +2185,7 @@ window.__ModuleLoader__.load({
 
               row.addEventListener('click', (ev) => {
                 ev.stopPropagation();
-                currentState?.onNavigate?.(entry.item);
+                navigateToItem(entry.item);
                 closePopover();
               });
 
@@ -1465,43 +2270,110 @@ window.__ModuleLoader__.load({
         scroller.addEventListener('scroll', updateScrollerFades, { passive: true });
 
         const render = () => {
-          const state = readTurnNavigatorState(nativeNav, ctx);
-          if (!state || state.items.length < 2) {
+          let state;
+          if (isFallback) {
+            const sessionId = readSessionIdFromElement(mountTarget, ctx);
+            state = sessionId
+              ? { items: [], activeTurn: null, busyTurn: null, onNavigate: null, sessionId }
+              : null;
+          } else {
+            state = readTurnNavigatorState(nativeNav, ctx);
+          }
+
+          if (!state) {
             frame.style.display = 'none';
             closePopover();
+            syncChatScrollListener(false);
             currentNodes = [];
-            currentState = state;
+            currentState = null;
+            currentActiveNavKey = null;
             lastNodeSignature = '';
             return;
           }
 
-          frame.style.display = '';
-          currentState = state;
-          currentLocale = resolveLocale(ctx);
-          const strings = getStrings(currentLocale);
-          frame.setAttribute('aria-label', strings.railLabel);
-
+          let chatSnap = null;
           if (state.sessionId) {
             ensureSessionSubscription(state.sessionId);
             const livePairs = extractTurnTimesFromBinding(ctx, state.sessionId);
             if (livePairs.length > 0) {
               timeCache.setMany(state.sessionId, livePairs);
             }
-            maybePrefetchUnloadedTimes(state.sessionId, state.items);
+            try {
+              const binding = ctx?.sessions?.binding?.(state.sessionId);
+              const evEntries = binding?.eventSource?.getSnapshot?.()?.entries;
+              if (Array.isArray(evEntries) && evEntries.length > 0) {
+                mergeMidTurnMessages(state.sessionId, extractMidTurnMessagesFromEvents(evEntries));
+              }
+            } catch {
+              // Ignore eventSource mid-turn extraction errors.
+            }
+            chatSnap = getChatSnapshotFromBinding(ctx, state.sessionId);
+            if (state.items.length > 0) {
+              maybePrefetchUnloadedTimes(state.sessionId, state.items);
+            }
           }
 
           const turnTimes = state.sessionId ? timeCache.getMap(state.sessionId) : null;
-          const nodes = groupTurnsIntoRailNodes(state.items, turnTimes, settings);
+          const midTurnByTurn = state.sessionId ? midTurnCache.get(state.sessionId) : null;
+          const expandedItems = expandRailItems(state.items, chatSnap, midTurnByTurn, turnTimes);
+
+          if (expandedItems.length < 2) {
+            frame.style.display = 'none';
+            closePopover();
+            syncChatScrollListener(false);
+            currentNodes = [];
+            currentState = { ...state, items: expandedItems };
+            currentActiveNavKey = null;
+            lastNodeSignature = '';
+            return;
+          }
+
+          const hasSteering = expandedItems.some((it) => it.isSteering);
+          syncChatScrollListener(hasSteering || isFallback);
+
+          // Complete deferred steering scroll once unloaded history finishes paging in.
+          if (pendingScroll) {
+            if (nowFn() > pendingScroll.expiresAt) {
+              pendingScroll = null;
+            } else {
+              const landed = expandedItems.find(
+                (it) =>
+                  it.isSteering &&
+                  it.anchor?.kind === 'loaded' &&
+                  it.turn === pendingScroll.turn &&
+                  ((pendingScroll.seq !== null && it.seq === pendingScroll.seq) ||
+                    (pendingScroll.messageId !== null && it.messageId === pendingScroll.messageId)),
+              );
+              if (landed) {
+                pendingScroll = null;
+                scrollToChatNode(chatRoot ?? findChatRootForAnchor(frame), landed);
+              }
+            }
+          }
+
+          frame.style.display = '';
+          const effectiveState = { ...state, items: expandedItems };
+          currentState = effectiveState;
+          currentLocale = resolveLocale(ctx);
+          const strings = getStrings(currentLocale);
+          frame.setAttribute('aria-label', strings.railLabel);
+
+          const nodes = groupTurnsIntoRailNodes(expandedItems, turnTimes, settings);
           currentNodes = nodes;
 
-          const activeTurn = state.activeTurn;
+          const activeNavKey = resolveActiveNavKey(
+            expandedItems,
+            state.activeTurn,
+            chatRoot ?? findChatRootForAnchor(frame),
+          );
+          currentActiveNavKey = activeNavKey;
           const busyTurn = state.busyTurn;
 
-          const sig = `${currentLocale}|${activeTurn}|${busyTurn}|${nodes
+          const sig = `${currentLocale}|${activeNavKey ?? ''}|${busyTurn ?? ''}|${nodes
             .map((n) =>
               n.kind === 'day'
                 ? `D:${n.id}:${n.pillHeight}:${n.turns.length}:${n.startTime ?? ''}:${n.endTime ?? ''}`
-                : `T:${n.id}:${n.item.anchor?.kind ?? ''}:${n.time ?? ''}`,
+                : `T:${n.id}:${n.item.anchor?.kind ?? ''}:${n.time ?? ''}:${n.item.prompt ?? ''}:${n.item.response ?? ''}`,
             )
             .join(',')}`;
 
@@ -1526,7 +2398,8 @@ window.__ModuleLoader__.load({
 
             if (node.kind === 'day') {
               const containsActive =
-                activeTurn !== null && node.turns.some((t) => t.item.turn === activeTurn);
+                activeNavKey !== null &&
+                node.turns.some((t) => getItemKey(t.item) === activeNavKey);
               const containsBusy =
                 busyTurn !== null && node.turns.some((t) => t.item.turn === busyTurn);
               const allUnloaded = node.turns.every((t) => t.item.anchor?.kind === 'unloaded');
@@ -1554,13 +2427,14 @@ window.__ModuleLoader__.load({
 
               btn.addEventListener('click', () => {
                 const target =
-                  node.turns.find((t) => t.item.turn === activeTurn)?.item ??
+                  node.turns.find((t) => getItemKey(t.item) === activeNavKey)?.item ??
                   node.turns[0]?.item;
-                if (target) currentState?.onNavigate?.(target);
+                if (target) navigateToItem(target);
               });
             } else {
-              const isActive = node.item.turn === activeTurn;
-              const isBusy = node.item.turn === busyTurn;
+              const isActive = activeNavKey !== null && getItemKey(node.item) === activeNavKey;
+              const isBusy =
+                busyTurn !== null && node.item.turn === busyTurn && !node.item.isSteering;
               const isUnloaded = node.item.anchor?.kind === 'unloaded';
 
               btn.className = [
@@ -1572,7 +2446,7 @@ window.__ModuleLoader__.load({
               ]
                 .filter(Boolean)
                 .join(' ');
-              btn.setAttribute('aria-label', strings.jumpTurn(node.item.turn));
+              btn.setAttribute('aria-label', strings.jumpTurn(node.index + 1));
               if (isActive) {
                 btn.setAttribute('aria-current', 'true');
                 activeBtn = btn;
@@ -1580,7 +2454,7 @@ window.__ModuleLoader__.load({
               if (isBusy) btn.setAttribute('aria-busy', 'true');
 
               btn.addEventListener('click', () => {
-                currentState?.onNavigate?.(node.item);
+                navigateToItem(node.item);
               });
             }
 
@@ -1606,8 +2480,8 @@ window.__ModuleLoader__.load({
             closePopover();
           }
 
-          if (activeBtn && activeTurn !== lastActiveTurn && !pointerInside) {
-            lastActiveTurn = activeTurn;
+          if (activeBtn && activeNavKey !== lastActiveNavKey && !pointerInside) {
+            lastActiveNavKey = activeNavKey;
             if (typeof activeBtn.scrollIntoView === 'function') {
               try {
                 activeBtn.scrollIntoView({ block: 'nearest' });
@@ -1621,7 +2495,7 @@ window.__ModuleLoader__.load({
         };
 
         let navObserver = null;
-        if (typeof MutationObserver === 'function') {
+        if (!isFallback && typeof MutationObserver === 'function') {
           navObserver = new MutationObserver(() => scheduleSync());
           navObserver.observe(nativeNav, {
             childList: true,
@@ -1633,6 +2507,15 @@ window.__ModuleLoader__.load({
 
         const unmount = () => {
           closePopover();
+          syncChatScrollListener(false);
+          if (scrollRaf !== null) {
+            if (typeof cancelAnimationFrame === 'function') {
+              cancelAnimationFrame(scrollRaf);
+            } else {
+              clearTimeout(scrollRaf);
+            }
+            scrollRaf = null;
+          }
           if (navObserver) {
             navObserver.disconnect();
             navObserver = null;
@@ -1643,24 +2526,29 @@ window.__ModuleLoader__.load({
           frame.removeEventListener('focusout', handleFocusOut);
           scroller.removeEventListener('scroll', updateScrollerFades);
           if (frame.parentNode) frame.parentNode.removeChild(frame);
+          if (ownSlot && ownSlot.parentNode) ownSlot.parentNode.removeChild(ownSlot);
 
-          if (prevHiddenAttr === null) {
-            nativeNav.removeAttribute('data-dsh-turn-rail-native-hidden');
-          } else {
-            nativeNav.setAttribute('data-dsh-turn-rail-native-hidden', prevHiddenAttr);
-          }
-          if (prevAriaHidden === null) {
-            nativeNav.removeAttribute('aria-hidden');
-          } else {
-            nativeNav.setAttribute('aria-hidden', prevAriaHidden);
-          }
-          if (!prevInert) {
-            nativeNav.removeAttribute('inert');
+          if (nativeNav) {
+            if (prevHiddenAttr === null) {
+              nativeNav.removeAttribute('data-dsh-turn-rail-native-hidden');
+            } else {
+              nativeNav.setAttribute('data-dsh-turn-rail-native-hidden', prevHiddenAttr);
+            }
+            if (prevAriaHidden === null) {
+              nativeNav.removeAttribute('aria-hidden');
+            } else {
+              nativeNav.setAttribute('aria-hidden', prevAriaHidden);
+            }
+            if (!prevInert) {
+              nativeNav.removeAttribute('inert');
+            }
           }
         };
 
         return {
           nativeNav,
+          mountTarget,
+          isFallback,
           frame,
           render,
           unmount,
@@ -1671,6 +2559,8 @@ window.__ModuleLoader__.load({
             pillCount: currentNodes.filter((n) => n.kind === 'day').length,
             dotCount: currentNodes.filter((n) => n.kind === 'turn').length,
             activeTurn: currentState?.activeTurn ?? null,
+            activeNavKey: currentActiveNavKey,
+            isFallback,
           }),
         };
       };
@@ -1679,9 +2569,9 @@ window.__ModuleLoader__.load({
         if (disposed) return;
 
         if (!settings.enabled) {
-          for (const [nav, instance] of mountedRails.entries()) {
+          for (const [target, instance] of mountedRails.entries()) {
             instance.unmount();
-            mountedRails.delete(nav);
+            mountedRails.delete(target);
           }
           ensureStyleTag(doc, STYLE_ID, '');
           return;
@@ -1690,18 +2580,52 @@ window.__ModuleLoader__.load({
         ensureStyleTag(doc, STYLE_ID, RAIL_CSS);
 
         const activeNavs = new Set(findNativeTurnNavigators(doc));
-        for (const [nav, instance] of mountedRails.entries()) {
-          if (!activeNavs.has(nav) || !nav.isConnected) {
+        const coveredRoots = new Set();
+        for (const nav of activeNavs) {
+          const root = findChatRootForAnchor(nav);
+          if (root) coveredRoots.add(root);
+        }
+
+        // Also detect 1-turn chat frames that have >= 2 human messages via steering
+        // (where native TurnNavigator returns null because turn count < 2).
+        const activeFallbackFrames = new Set();
+        for (const chatFrame of findFallbackChatFrames(doc, coveredRoots)) {
+          const sessionId = readSessionIdFromElement(chatFrame, ctx);
+          if (!sessionId) continue;
+          ensureSessionSubscription(sessionId);
+          const chatSnap = getChatSnapshotFromBinding(ctx, sessionId);
+          const turnTimes = timeCache.getMap(sessionId);
+          const midTurnByTurn = midTurnCache.get(sessionId);
+          const expanded = expandRailItems([], chatSnap, midTurnByTurn, turnTimes);
+          if (expanded.length >= 2) {
+            activeFallbackFrames.add(chatFrame);
+          }
+        }
+
+        for (const [target, instance] of mountedRails.entries()) {
+          const keep = instance.isFallback
+            ? activeFallbackFrames.has(target) && target.isConnected
+            : activeNavs.has(target) && target.isConnected;
+          if (!keep) {
             instance.unmount();
-            mountedRails.delete(nav);
+            mountedRails.delete(target);
           }
         }
 
         for (const nav of activeNavs) {
           let instance = mountedRails.get(nav);
           if (!instance) {
-            instance = mountRail(nav);
+            instance = mountRail(nav, { isFallback: false });
             if (instance) mountedRails.set(nav, instance);
+          }
+          instance?.render();
+        }
+
+        for (const chatFrame of activeFallbackFrames) {
+          let instance = mountedRails.get(chatFrame);
+          if (!instance) {
+            instance = mountRail(chatFrame, { isFallback: true });
+            if (instance) mountedRails.set(chatFrame, instance);
           }
           instance?.render();
         }
@@ -1753,11 +2677,14 @@ window.__ModuleLoader__.load({
           }
         }
         prefetching.clear();
-        for (const unsub of sessionUnsubs.values()) {
-          try {
-            unsub();
-          } catch {
-            // Ignore unsubscribe errors.
+        for (const record of sessionUnsubs.values()) {
+          const list = Array.isArray(record?.unsubs) ? record.unsubs : [record];
+          for (const unsub of list) {
+            try {
+              if (typeof unsub === 'function') unsub();
+            } catch {
+              // Ignore unsubscribe errors.
+            }
           }
         }
         sessionUnsubs.clear();
@@ -1896,6 +2823,9 @@ window.__ModuleLoader__.load({
       groupTurnsIntoRailNodes,
       createTurnTimeCache,
       extractTurnTimesFromEvents,
+      extractMidTurnMessagesFromEvents,
+      expandRailItems,
+      resolveActiveNavKey,
       readTurnNavigatorState,
       findNativeTurnNavigators,
       createController,

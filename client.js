@@ -1538,7 +1538,7 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-pill .dtr-glyph {
-  width: 6px;
+  width: 4px;
   height: 18px;
   border-radius: 999px;
 }

@@ -84,14 +84,14 @@
   <text x="354" y="242" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" fill="#94A3B8">Verify release bundle &amp; wrap up…</text>
 
   <g fill="#DADCE0">
-    <rect x="595" y="70" width="6" height="18" rx="3"/>
-    <rect x="595" y="95" width="6" height="18" rx="3"/>
-    <rect x="595" y="120" width="6" height="18" rx="3" fill="#9AA0A6"/>
+    <rect x="596" y="70" width="4" height="18" rx="2"/>
+    <rect x="596" y="95" width="4" height="18" rx="2"/>
+    <rect x="596" y="120" width="4" height="18" rx="2" fill="#9AA0A6"/>
     <circle cx="598" cy="148" r="3"/>
     <circle cx="598" cy="160" r="3" fill="#737373"/>
     <circle cx="598" cy="172" r="3"/>
-    <rect x="595" y="182" width="6" height="18" rx="3"/>
-    <rect x="595" y="207" width="6" height="18" rx="3"/>
+    <rect x="596" y="182" width="4" height="18" rx="2"/>
+    <rect x="596" y="207" width="4" height="18" rx="2"/>
   </g>
 
   <defs>

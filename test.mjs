@@ -25,7 +25,7 @@ function loadClientModule() {
     if (hadWindow) globalThis.window = prevWindow;
     else delete globalThis.window;
   }
-  assert.ok(loaded && loaded.id === 'dsh-turn-rail', 'client.js must register id dsh-turn-rail');
+  assert.ok(loaded && loaded.id === '@ddnoodles/dsh-turn-rail', 'client.js must register id dsh-turn-rail');
   return loaded.factory((id) => {
     throw new Error(`Unexpected require(${id})`);
   });
@@ -334,7 +334,7 @@ const mod = loadClientModule();
 
 test('package.json, locales, docs, icons, and README assets are complete and consistent', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-  assert.equal(pkg.name, 'dsh-turn-rail');
+  assert.equal(pkg.name, '@ddnoodles/dsh-turn-rail');
   assert.equal(pkg.main, './index.js');
   assert.equal(pkg.exports['./client'], './client.js');
   assert.equal(pkg.dsh.client.platform, 'web');

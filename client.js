@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-turn-rail',
+  id: '@ddnoodles/dsh-turn-rail',
   factory() {
     const PLUGIN_ID = 'dsh-turn-rail';
     const SETTINGS_KEY = 'dsh-turn-rail.settings.v1';

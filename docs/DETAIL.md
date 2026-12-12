@@ -1,8 +1,8 @@
-![Side conversation timeline keeping DSH's native right-aligned horizontal bars while automatically merging busy days into vertically thickened bars with interactive turn lists](preview.svg)
+![Conversation timeline with dots and equal-height vertical pills, with a turn list for the hovered group](preview.svg)
 
 ## Highlights
 
-- **Native DSH bar style with restrained 3px day bars**: Preserves DSH's native right-aligned horizontal tick design (expanding leftward on hover and active state, never turning them into circles). Once a conversation grows past the threshold (default 12 turns), turns on the same calendar day merge into a fixed `3px` horizontal bar.
+- **Expansion follows the active prompt**. Long conversations are grouped by day into equal-height vertical pills. Scrolling or jumping to a prompt in another group opens that group as individual dots and collapses the previous one.
 - **Interactive day popover**: Hover any merged day bar to open a scrollable card showing the day summary, time span, turn count, and clickable `HH:MM` turn rows—seamlessly leveraging DSH's native jump & on-demand history loading.
-- **Native thin ticks for recent turns**: The latest turns stay unfolded as DSH's native `2px` ticks at the bottom of the rail; hovering a tick reveals the prompt, assistant preview, turn counter (`83 of 84`), and full timestamp.
+- **Dot previews**. Hover a dot to see the prompt, response excerpt, turn counter (`83 of 84`), and timestamp. The preview renders inline Markdown such as bold, italics, and code.
 - **Pure client & zero dependencies**: No host changes, no external packages, no build step; adapts natively to DSH light/dark tokens and restores the stock TurnNavigator cleanly on disable or uninstall.

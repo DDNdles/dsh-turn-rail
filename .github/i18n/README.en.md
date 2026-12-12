@@ -28,7 +28,7 @@
 </p>
 </div>
 
-A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)**. Preserves DSH's signature right-aligned horizontal tick style (thin `2px` ticks that expand leftward on hover and active state—never turning them into circles). When a conversation grows long, turns from the same calendar day automatically merge into a restrained, fixed **`3px`** horizontal bar. Hovering a merged day bar opens an interactive, scrollable list of every turn in that day with `HH:MM` timestamps for one-click jumping, while the most recent turns stay unfolded as native thin ticks—**pure client UI, zero external dependencies, ready out of the box**.
+A **day-grouped conversation rail** for **DeepSeek Harness (DSH)**. Individual prompts appear as dots, and collapsed groups appear as equal-height vertical pills. Scroll or jump to another group to open it and collapse the previous one. Hover a dot to read a Markdown-formatted excerpt of the prompt and response.
 
 <p align="center">
   <img alt="dsh-turn-rail preview" src="../../docs/preview.svg" width="100%" />
@@ -42,7 +42,7 @@ A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)
 
 | Layer | Core Components | Responsibility |
 | --- | --- | --- |
-| **Day-Grouping & Steering Engine** | `expandRailItems` + `groupTurnsIntoRailNodes` | Captures mid-turn `steering` messages with their own segmented response previews, timestamps, and direct DOM scroll; merges contiguous same-day entries into fixed `3px` right-aligned bars once total items exceed `collapseThreshold` (default `12`) |
+| **Day Grouping and Steering** | `expandRailItems` + `groupTurnsIntoRailNodes` | Captures mid-turn `steering` messages with segmented previews and timestamps. Groups entries by day and opens the group containing the active prompt |
 | **3-Tier Timestamp Resolution** | `timeline.turns` + `eventSource` + `localStorage` LRU + read-only page prefetch | Reads exact `turn/start` epoch timestamps from loaded session events, caches them in a bounded LRU store, and gently prefetches timestamps for older unloaded turns via read-only `remote.session.page` without disturbing scroll position |
 | **Non-Invasive Mounting** | Native `.slot` host + React fiber sync + `MutationObserver` | Mounts inside DSH's existing `TurnNavigator` `.slot` to inherit viewport measurements and responsive container queries, while delegating every click straight to DSH's native `onNavigate` |
 | **Interactive Popovers** | Close-intent delay + 16px hover bridge + viewport clamping | Merged day bars open a scrollable turn picker (`HH:MM` + prompt + active turn highlight); single ticks show prompt title, 3-line response preview, `idx of total`, and full timestamp |
@@ -61,7 +61,7 @@ A **native-styled day-grouped turn navigator rail** for **DeepSeek Harness (DSH)
 
 ### Install
 
-Download the latest `dsh-turn-rail-0.1.6.tgz` from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or pack from source:
+Download a published version from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or build the `0.1.7` archive from source.
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Option 1: CLI / Web profile**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.6.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.7.tgz
 ```
 
 **Option 2: Desktop client**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.6.tgz
 Open **Settings → Plugins → Install from file** and pick the `.tgz` archive, or run the bundled CLI after closing Desktop:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.6.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.7.tgz"
 ```
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />
@@ -90,9 +90,9 @@ Open **Settings → Plugins → Install from file** and pick the `.tgz` archive,
 
 | Feature | Surface | Behavior |
 | --- | --- | --- |
-| **Native-Style Day Bars** | Chat right rail | Preserves DSH's right-aligned horizontal bar aesthetic; merges busy days into restrained fixed `3px` bars with matching `8px` spacing once a conversation exceeds 12 turns |
+| **Day Pills** | Chat right rail | Collapsed groups share a `6 × 18px` vertical pill. Expanded prompts use aligned `9px` dots |
 | **Interactive Day Popover** | Left of hovered bar | Displays a meaningful day headline (skipping bare slash commands like `/compact`), date & time range, turn count, and clickable `HH:MM` rows |
-| **Recent Native Ticks** | Bottom of rail / short chats | Keeps the latest day (up to 5 turns) or most recent 3 turns unfolded as native `2px` ticks; hover shows prompt, 3-line response preview, `83 of 84`, and full date/time |
+| **Dot Previews** | Expanded group / short chats | Hover to see the prompt, a three-line response excerpt, the turn counter, and the timestamp. Prompt and response text support inline Markdown |
 | **Mid-Turn Steering Messages** | Long-running turns | Automatically indexes mid-turn `steering` inputs with segmented reply previews, per-message active highlighting, and direct scroll-to-message (even within a single-turn session) |
 | **Lazy History Jump** | Long multi-day chats | Delegates directly to DSH's native `onNavigate`, seamlessly paging unloaded history via `loadThrough` with a subtle pulse indicator |
 | **Themes & 8 Locales** | Client UI | Native `--dsw-alias-*` light/dark support, narrow-viewport container hiding, and 8 locales (`zh / en / ja / de / es / fr / pt / ru`) |
@@ -127,11 +127,10 @@ dsh-turn-rail/
 | Key | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | Master toggle; disabling immediately unmounts custom rails and restores stock `TurnNavigator` |
-| `collapseThreshold` | `12` | Minimum turn count before day-level folding activates (below this, every turn stays a native `2px` tick) |
+| `collapseThreshold` | `12` | Conversations above this turn count are grouped by day |
 | `minGroupSize` | `2` | Minimum turns in a day to merge into a thickened bar (single-turn days stay thin ticks) |
-| `recentUnfoldedCount` | `3` | Recent turns kept unfolded as native thin ticks at the bottom when the latest day itself is long |
-| `maxLatestDayUnfolded` | `5` | Keep the entire latest day unfolded as native ticks when it has at most this many turns |
-| `pillHeight` | `3` | Fixed height of merged day bars in px (restrained thickness vs native `2px` ticks) |
+| `recentUnfoldedCount` | `3` | Number of recent turns to show at the end of a long conversation |
+| `maxLatestDayUnfolded` | `5` | Size of the expanded window when reading earlier prompts on a busy latest day |
 | `prefetchUnloadedTimes` | `true` | Background read-only pagination to resolve timestamps for unloaded turns (cached in LRU `localStorage`) |
 
 </details>

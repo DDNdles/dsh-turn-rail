@@ -237,6 +237,8 @@ class FakeElement {
     if (selector === '[data-chat-node-key]') return this.hasAttribute('data-chat-node-key');
     if (selector === '[data-chat-anchor-key]') return this.hasAttribute('data-chat-anchor-key');
     if (selector === '[data-hovered="1"]') return this.getAttribute('data-hovered') === '1';
+    if (/^[a-z]+$/.test(selector)) return this.tagName === selector.toUpperCase();
+    if (/^\.[a-z-]+$/.test(selector)) return this.className.split(/\s+/).includes(selector.slice(1));
     if (selector === 'button[aria-current="true"]') {
       return this.tagName === 'BUTTON' && this.getAttribute('aria-current') === 'true';
     }
@@ -286,6 +288,12 @@ function createFakeDocument() {
     documentElement: { lang: 'zh-CN' },
     createElement(tag) {
       return new FakeElement(tag, doc);
+    },
+    createTextNode(text) {
+      const node = new FakeElement('#text', doc);
+      node.nodeType = 3;
+      node.textContent = text;
+      return node;
     },
     getElementById(id) {
       return doc._byId.get(id) ?? null;
@@ -370,7 +378,6 @@ test('sanitizeSettings clamps bounds and preserves defaults', () => {
     minGroupSize: 99,
     recentUnfoldedCount: 10,
     maxLatestDayUnfolded: 4,
-    pillHeight: 30,
     prefetchUnloadedTimes: false,
   });
   assert.equal(clamped.enabled, false);
@@ -378,7 +385,6 @@ test('sanitizeSettings clamps bounds and preserves defaults', () => {
   assert.equal(clamped.minGroupSize, 20);
   assert.equal(clamped.recentUnfoldedCount, 10);
   assert.equal(clamped.maxLatestDayUnfolded, 10);
-  assert.equal(clamped.pillHeight, 12);
   assert.equal(clamped.prefetchUnloadedTimes, false);
 });
 
@@ -460,16 +466,15 @@ test('groupTurnsIntoRailNodes keeps single-turn past day as dot and splits heavy
   );
 });
 
-test('computePillHeight returns a fixed restrained 3px height regardless of turn count', () => {
-  const h2 = mod.computePillHeight(2);
-  const h6 = mod.computePillHeight(6);
-  const h17 = mod.computePillHeight(17);
-  const h50 = mod.computePillHeight(50);
-  assert.equal(h2, 3);
-  assert.equal(h6, 3);
-  assert.equal(h17, 3);
-  assert.equal(h50, 3);
-  assert.equal(mod.computePillHeight(10, { pillHeight: 3.5 }), 3.5);
+test('groupTurnsIntoRailNodes moves the window within a busy latest day', () => {
+  const items = Array.from({ length: 16 }, (_, index) => makeTurnItem(index + 1));
+  const times = new Map(items.map((item) => [item.turn, makeLocalTime(2026, 12, 1)]));
+  const nodes = mod.groupTurnsIntoRailNodes(items, times, undefined, 'turn:8');
+  assert.deepEqual(nodes.map((node) => node.kind === 'day' ? node.turns.length : node.id),
+    [5, 'turn:6', 'turn:7', 'turn:8', 'turn:9', 'turn:10', 6]);
+  const bottom = mod.groupTurnsIntoRailNodes(items, times, undefined, 'turn:16');
+  assert.deepEqual(bottom.map((node) => node.kind === 'day' ? node.turns.length : node.id),
+    [13, 'turn:14', 'turn:15', 'turn:16']);
 });
 
 test('pickGroupTitle prefers substantive prompt over bare slash command', () => {
@@ -579,7 +584,10 @@ test('controller mounts Antigravity rail, renders interactive popovers, navigate
     });
   }
   for (let t = 14; t <= 16; t += 1) {
-    items.push(makeTurnItem(t, { prompt: `Today task ${t}`, response: `Reply for today ${t}` }));
+    items.push(makeTurnItem(t, {
+      prompt: `Today **task ${t}**`,
+      response: `Reply for today ${t}: **释放 4.30 GB**，\`SPSS Modeler.iso\` <img src=x> **已截断…`,
+    }));
     loadedEvents.push({
       event: { seq: t * 10, type: 'turn/start', time: makeLocalTime(2026, 12, 1, 14, 30 + (t - 14) * 4), data: { turn: t } },
     });
@@ -682,9 +690,29 @@ test('controller mounts Antigravity rail, renders interactive popovers, navigate
   assert.ok(dotPop.textContent.includes('Reply for today 15'));
   assert.ok(dotPop.textContent.includes('15 / 16'));
   assert.ok(dotPop.textContent.includes('2026年12月1日 14:34'));
+  assert.equal(dotPop.querySelector('.dtr-pop-title').querySelector('strong').textContent, 'task 15');
+  assert.equal(dotPop.querySelector('.dtr-pop-body').querySelector('strong').textContent, '释放 4.30 GB');
+  assert.equal(dotPop.querySelector('code').textContent, 'SPSS Modeler.iso');
+  assert.equal(dotPop.querySelectorAll('strong').at(-1).textContent, '已截断');
+  assert.ok(dotPop.textContent.includes('<img src=x>'));
+  assert.equal(dotPop.querySelector('img'), null);
+  assert.ok(!dotPop.textContent.includes('**'));
 
   dot15.dispatch('click');
   assert.deepEqual(navigated, [9, 15]);
+
+  nativeNav.__reactFiber$test.memoizedProps.activeTurn = 9;
+  controller.syncNow();
+  assert.deepEqual(scroller.children.map((btn) => btn.getAttribute('data-dtr-node-id')), [
+    'day:2026-11-20:turn:1..turn:6',
+    'turn:7', 'turn:8', 'turn:9', 'turn:10', 'turn:11', 'turn:12', 'turn:13',
+    'day:2026-12-01:turn:14..turn:16',
+  ]);
+  assert.equal(scroller.querySelector('button[aria-current="true"]').getAttribute('data-dtr-node-id'), 'turn:9');
+  nativeNav.__reactFiber$test.memoizedProps.activeTurn = 15;
+  controller.syncNow();
+  assert.equal(controller.getState().rails[0].pillCount, 2);
+  assert.equal(controller.getState().rails[0].dotCount, 3);
 
   // Disable restores native nav cleanly
   controller.updateSettings({ enabled: false });

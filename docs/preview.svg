@@ -83,16 +83,16 @@
   <text x="316" y="242" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10" fill="#94A3B8">23:55</text>
   <text x="354" y="242" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" fill="#94A3B8">Verify release bundle &amp; wrap up…</text>
 
-  <!-- Native-DSH right-aligned rail (fixed 3px day bars + native 2px thin ticks) -->
-  <rect x="588" y="102" width="20" height="3.3" rx="1.6" fill="#1E293B" />
-  <rect x="594" y="114" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
-  <rect x="594" y="126" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
-  <rect x="594" y="138" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
-  <rect x="594" y="150" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
-  <rect x="594" y="162" width="14" height="3.3" rx="1.6" fill="#CBD5E1" />
-  <rect x="594" y="174" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
-  <rect x="594" y="185" width="14" height="2.2" rx="1.1" fill="#CBD5E1" />
-  <rect x="588" y="196" width="20" height="2.2" rx="1.1" fill="#1E293B" />
+  <g fill="#DADCE0">
+    <rect x="595" y="70" width="6" height="18" rx="3"/>
+    <rect x="595" y="95" width="6" height="18" rx="3"/>
+    <rect x="595" y="120" width="6" height="18" rx="3" fill="#9AA0A6"/>
+    <circle cx="598" cy="150" r="4.5"/>
+    <circle cx="598" cy="167" r="4.5" fill="#737373"/>
+    <circle cx="598" cy="184" r="4.5"/>
+    <rect x="595" y="196" width="6" height="18" rx="3"/>
+    <rect x="595" y="221" width="6" height="18" rx="3"/>
+  </g>
 
   <defs>
     <filter id="dtr_shadow_en" x="294" y="56" width="284" height="212" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">

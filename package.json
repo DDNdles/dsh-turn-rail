@@ -1,6 +1,6 @@
 {
   "name": "dsh-turn-rail",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "description": "Antigravity-style day-grouped turn navigator rail for long DeepSeek Harness conversations",
   "icon": "./icon.svg",

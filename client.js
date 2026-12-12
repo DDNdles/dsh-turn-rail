@@ -11,8 +11,8 @@ window.__ModuleLoader__.load({
     const PREFETCH_YIELD_MS = 24;
     const POPOVER_CLOSE_DELAY_MS = 180;
     const SYNC_DEBOUNCE_MS = 32;
-    const PROMPT_PREVIEW_LIMIT = 50;
-    const RESPONSE_PREVIEW_LIMIT = 120;
+    const PROMPT_PREVIEW_LIMIT = 200;
+    const RESPONSE_PREVIEW_LIMIT = 480;
     const SCROLL_ALIGN_OFFSET_PX = 24;
     const NEAR_BOTTOM_PX = 25;
     const PENDING_SCROLL_TTL_MS = 8000;
@@ -23,7 +23,6 @@ window.__ModuleLoader__.load({
       minGroupSize: 2,
       recentUnfoldedCount: 3,
       maxLatestDayUnfolded: 5,
-      pillHeight: 3,
       prefetchUnloadedTimes: true,
     });
 
@@ -127,15 +126,8 @@ window.__ModuleLoader__.load({
       return Math.max(min, Math.min(max, n));
     }
 
-    function clampFloat(value, min, max, fallback) {
-      if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-      const n = Math.round(value * 10) / 10;
-      return Math.max(min, Math.min(max, n));
-    }
-
     function sanitizeSettings(raw) {
       const src = raw && typeof raw === 'object' ? raw : {};
-      const pillHeight = clampFloat(src.pillHeight, 2.5, 12, DEFAULT_SETTINGS.pillHeight);
       const recentUnfoldedCount = clampInt(
         src.recentUnfoldedCount,
         0,
@@ -154,7 +146,6 @@ window.__ModuleLoader__.load({
         minGroupSize: clampInt(src.minGroupSize, 2, 20, DEFAULT_SETTINGS.minGroupSize),
         recentUnfoldedCount,
         maxLatestDayUnfolded,
-        pillHeight,
         prefetchUnloadedTimes:
           typeof src.prefetchUnloadedTimes === 'boolean'
             ? src.prefetchUnloadedTimes
@@ -295,28 +286,60 @@ window.__ModuleLoader__.load({
       return text.replace(/\s+/g, ' ').trim();
     }
 
+    function renderPreviewMarkdown(el, source) {
+      const text = cleanPromptSnippet(source.replace(/^[ \t]{0,3}(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, ''));
+      const doc = el.ownerDocument;
+
+      const appendInline = (parent, value, depth = 0) => {
+        if (depth >= 4) {
+          parent.appendChild(doc.createTextNode(value));
+          return;
+        }
+        const token = /\\(?<escaped>[\\`*_~[\]()])|(?<ticks>`+)(?<code>[^`]+?)(?:\k<ticks>|(?=…$))|!?\[(?<label>[^\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)|(?<marker>\*\*\*|___|\*\*|__|~~|\*|_)(?<formatted>\S(?:.*?\S)?)(?:\k<marker>|(?=…$))/g;
+        let offset = 0;
+        for (const match of value.matchAll(token)) {
+          const { escaped, code, label, marker, formatted } = match.groups;
+          const end = match.index + match[0].length;
+          if (marker?.startsWith('_') && /\w/.test(value[match.index - 1] ?? '') &&
+              /\w/.test(value[end] ?? '')) continue;
+          if (match.index > offset) parent.appendChild(doc.createTextNode(value.slice(offset, match.index)));
+          if (escaped !== undefined) {
+            parent.appendChild(doc.createTextNode(escaped));
+          } else if (label !== undefined) {
+            appendInline(parent, label, depth + 1);
+          } else {
+            const tag = code !== undefined ? 'code' : marker === '~~' ? 'del' :
+              marker.length >= 2 ? 'strong' : 'em';
+            const child = doc.createElement(tag);
+            if (code !== undefined) {
+              child.textContent = code.trim();
+            } else if (marker.length === 3) {
+              const emphasis = doc.createElement('em');
+              appendInline(emphasis, formatted, depth + 1);
+              child.appendChild(emphasis);
+            } else {
+              appendInline(child, formatted, depth + 1);
+            }
+            parent.appendChild(child);
+          }
+          offset = end;
+        }
+        if (offset < value.length) parent.appendChild(doc.createTextNode(value.slice(offset)));
+      };
+
+      appendInline(el, text);
+    }
+
     function previewTextParts(parts, limit) {
       let text = '';
-      let unread = false;
       for (const part of parts) {
         if (typeof part !== 'string' || !part) continue;
-        if (text.length >= limit * 2) {
-          unread = true;
-          break;
-        }
-        const clipped = part.length > limit * 2;
-        const chunk = clipped ? part.slice(0, limit * 2) : part;
-        text += text === '' ? chunk : ` ${chunk}`;
-        if (clipped) {
-          unread = true;
-          break;
-        }
+        const separator = text ? '\n' : '';
+        const remaining = Math.max(0, limit - text.length - separator.length);
+        if (part.length > remaining) return `${text}${separator}${part.slice(0, remaining).trimEnd()}…`;
+        text += separator + part;
       }
-      const normalized = text.replace(/\s+/g, ' ').trim();
-      if (normalized.length > limit - 1) {
-        return `${normalized.slice(0, limit - 1).trimEnd()}…`;
-      }
-      return unread ? `${normalized}…` : normalized;
+      return text.trim();
     }
 
     function extractContentTextPreview(content, limit) {
@@ -363,7 +386,7 @@ window.__ModuleLoader__.load({
         if (!firstNonEmpty) firstNonEmpty = p;
         // Prefer a substantive prompt over a bare slash command like `/compact`.
         if (!/^\/[a-z0-9_-]+$/i.test(p)) {
-          return p;
+          return entry.item.prompt;
         }
       }
       if (firstNonEmpty) return firstNonEmpty;
@@ -371,11 +394,6 @@ window.__ModuleLoader__.load({
       if (cleanSession) return cleanSession;
       if (isValidTimeMs(group.dateMs)) return formatDayLabel(group.dateMs, locale);
       return getStrings(locale).earlierTitle;
-    }
-
-    function computePillHeight(_count, settings) {
-      const cfg = settings ?? DEFAULT_SETTINGS;
-      return clampFloat(cfg.pillHeight, 2.5, 12, DEFAULT_SETTINGS.pillHeight);
     }
 
     function makeTurnNode(item, index, total, time) {
@@ -389,7 +407,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function makeDayNode(dayKey, entries, settings) {
+    function makeDayNode(dayKey, entries) {
       let startTime = null;
       let endTime = null;
       for (const entry of entries) {
@@ -408,7 +426,6 @@ window.__ModuleLoader__.load({
         startTime,
         endTime,
         turns: entries,
-        pillHeight: computePillHeight(entries.length, settings),
       };
     }
 
@@ -417,9 +434,10 @@ window.__ModuleLoader__.load({
      * - When total turns <= collapseThreshold, every turn stays an individual dot.
      * - When total turns > collapseThreshold, contiguous runs by local calendar day
      *   are collapsed into vertical pill bars (for days with >= minGroupSize turns),
-     *   while keeping the most recent turns unfolded as crisp dots at the bottom.
+     *   while opening the day containing the active prompt. At the end of a
+     *   busy latest day, only its tail stays open; within that day the window moves.
      */
-    function groupTurnsIntoRailNodes(items, turnTimes, rawSettings) {
+    function groupTurnsIntoRailNodes(items, turnTimes, rawSettings, activeNavKey = null) {
       if (!Array.isArray(items) || items.length < 2) return [];
       const settings = sanitizeSettings(rawSettings);
       const total = items.length;
@@ -446,45 +464,40 @@ window.__ModuleLoader__.load({
       }
 
       const nodes = [];
-      const lastRunIndex = runs.length - 1;
-
-      for (let r = 0; r < runs.length; r += 1) {
-        const run = runs[r];
-        const isLastRun = r === lastRunIndex;
-
-        if (isLastRun) {
-          if (
-            run.dayKey !== null &&
-            run.entries.length <= settings.maxLatestDayUnfolded
-          ) {
-            for (const entry of run.entries) {
-              nodes.push(makeTurnNode(entry.item, entry.index, total, entry.time));
-            }
-          } else {
-            const tailCount = Math.min(settings.recentUnfoldedCount, run.entries.length);
-            const headCount = run.entries.length - tailCount;
-            if (headCount >= settings.minGroupSize) {
-              nodes.push(makeDayNode(run.dayKey, run.entries.slice(0, headCount), settings));
-            } else {
-              for (let i = 0; i < headCount; i += 1) {
-                const entry = run.entries[i];
-                nodes.push(makeTurnNode(entry.item, entry.index, total, entry.time));
-              }
-            }
-            for (let i = headCount; i < run.entries.length; i += 1) {
-              const entry = run.entries[i];
-              nodes.push(makeTurnNode(entry.item, entry.index, total, entry.time));
-            }
-          }
-          continue;
-        }
-
-        if (run.entries.length >= settings.minGroupSize) {
-          nodes.push(makeDayNode(run.dayKey, run.entries, settings));
+      const activeIndex = activeNavKey === null
+        ? -1
+        : items.findIndex((item) => getItemKey(item) === activeNavKey);
+      const appendEntries = (dayKey, entries, unfold = false) => {
+        if (!unfold && entries.length >= settings.minGroupSize) {
+          nodes.push(makeDayNode(dayKey, entries));
         } else {
-          for (const entry of run.entries) {
+          for (const entry of entries) {
             nodes.push(makeTurnNode(entry.item, entry.index, total, entry.time));
           }
+        }
+      };
+
+      for (const run of runs) {
+        const { dayKey, entries } = run;
+        const startIndex = entries[0].index;
+        const activeOffset = activeIndex - startIndex;
+        const containsActive = activeOffset >= 0 && activeOffset < entries.length;
+        const isLatest = startIndex + entries.length === total;
+        if (!isLatest || (!containsActive && activeIndex !== -1)) {
+          appendEntries(dayKey, entries, containsActive);
+        } else if (dayKey !== null && entries.length <= settings.maxLatestDayUnfolded) {
+          appendEntries(dayKey, entries, true);
+        } else {
+          let end = entries.length;
+          let start = Math.max(0, end - settings.recentUnfoldedCount);
+          if (containsActive && activeOffset < start) {
+            const windowSize = Math.min(entries.length, Math.max(1, settings.maxLatestDayUnfolded));
+            start = Math.max(0, Math.min(activeOffset - Math.floor(windowSize / 2), end - windowSize));
+            end = start + windowSize;
+          }
+          appendEntries(dayKey, entries.slice(0, start));
+          appendEntries(dayKey, entries.slice(start, end), true);
+          appendEntries(dayKey, entries.slice(end));
         }
       }
 
@@ -947,20 +960,12 @@ window.__ModuleLoader__.load({
                 humanNode.data?.content,
                 PROMPT_PREVIEW_LIMIT,
               );
-              let resp = base.response || '';
-              if (!resp) {
-                for (let j = turnNodes.length - 1; j > humanIndices[0]; j -= 1) {
-                  const candidate = turnNodes[j];
-                  if (candidate.kind === 'assistant-step') {
-                    const text = extractAssistantBlocksPreview(
-                      candidate.data?.blocks,
-                      RESPONSE_PREVIEW_LIMIT,
-                    );
-                    if (text) {
-                      resp = text;
-                      break;
-                    }
-                  }
+              let resp = '';
+              for (let j = turnNodes.length - 1; j > humanIndices[0]; j -= 1) {
+                const candidate = turnNodes[j];
+                if (candidate.kind === 'assistant-step') {
+                  resp = extractAssistantBlocksPreview(candidate.data?.blocks, RESPONSE_PREVIEW_LIMIT);
+                  if (resp) break;
                 }
               }
               const nodeTime = isValidTimeMs(humanNode.data?.time)
@@ -975,7 +980,7 @@ window.__ModuleLoader__.load({
                 navKey: `turn:${turn}`,
                 isSteering: false,
                 prompt: base.prompt || nodePrompt || '',
-                response: resp,
+                response: resp || base.response || '',
                 time: nodeTime,
                 anchor:
                   base.anchor?.kind === 'loaded' && base.anchor.key
@@ -1501,7 +1506,7 @@ window.__ModuleLoader__.load({
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   width: 100%;
   padding: 0;
   border: 0;
@@ -1512,46 +1517,37 @@ window.__ModuleLoader__.load({
   outline: none;
 }
 
-/* Native DSH single-turn horizontal tick */
 .dtr-dot {
-  height: 10px;
+  height: 17px;
 }
 
-/* Merged day bar: fixed 3px vertical height with matching 8px visual gap */
 .dtr-pill {
-  height: 11px;
+  height: 25px;
 }
 
 .dtr-glyph {
   display: block;
-  width: 12px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--dsw-alias-border-l4, rgba(128, 128, 128, 0.35));
-  transition: width 140ms ease, background-color 140ms ease, opacity 140ms ease;
+  transition: background-color 140ms ease, opacity 140ms ease;
 }
 
 .dtr-dot .dtr-glyph {
-  height: 2px;
+  width: 9px;
+  height: 9px;
 }
 
 .dtr-pill .dtr-glyph {
-  height: 3px;
+  width: 6px;
+  height: 18px;
 }
 
-/* Ordered before hover/active so those states keep their stronger bar. */
-.dtr-dot.dtr-unloaded .dtr-glyph {
-  width: 8px;
-  opacity: 0.6;
-}
-
-.dtr-pill.dtr-unloaded .dtr-glyph {
-  width: 8px;
+.dtr-unloaded .dtr-glyph {
   opacity: 0.6;
 }
 
 .dtr-node:hover .dtr-glyph,
 .dtr-node[data-hovered="1"] .dtr-glyph {
-  width: 18px;
   background: var(--dsw-alias-label-tertiary, #6b7280);
   opacity: 1;
 }
@@ -1561,13 +1557,11 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-active .dtr-glyph {
-  width: 20px;
-  background: var(--dsw-alias-label-primary, #1f2937);
+  background: var(--dsw-alias-label-secondary, #737373);
   opacity: 1;
 }
 
 .dtr-node:focus-visible .dtr-glyph {
-  width: 20px;
   background: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #3a7be0));
   opacity: 1;
 }
@@ -1575,8 +1569,7 @@ window.__ModuleLoader__.load({
 .dtr-node:focus-visible::after {
   content: '';
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 20px;
+  inset: 0 4px;
   border-radius: inherit;
   outline: 1px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #3a7be0));
   outline-offset: -1px;
@@ -1639,6 +1632,13 @@ window.__ModuleLoader__.load({
   -webkit-line-clamp: 3;
   overflow: hidden;
   word-break: break-word;
+}
+
+.dtr-popover code {
+  padding-inline: 2px;
+  border-radius: 3px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
+  font-size: 0.95em;
 }
 
 .dtr-pop-footer {
@@ -2201,7 +2201,7 @@ window.__ModuleLoader__.load({
             const titleEl = doc.createElement('div');
             titleEl.className = 'dtr-pop-title';
             const sessionTitle = getSessionTitle(currentState?.sessionId);
-            titleEl.textContent = pickGroupTitle(node, sessionTitle, currentLocale);
+            renderPreviewMarkdown(titleEl, pickGroupTitle(node, sessionTitle, currentLocale));
             pop.appendChild(titleEl);
 
             const subEl = doc.createElement('div');
@@ -2231,9 +2231,7 @@ window.__ModuleLoader__.load({
 
               const textSpan = doc.createElement('span');
               textSpan.className = 'dtr-pop-row-text';
-              textSpan.textContent =
-                cleanPromptSnippet(entry.item.prompt) ||
-                strings.turnFallback(entry.item.turn);
+              renderPreviewMarkdown(textSpan, entry.item.prompt?.trim() || strings.turnFallback(entry.item.turn));
               row.appendChild(textSpan);
 
               row.addEventListener('click', (ev) => {
@@ -2259,16 +2257,14 @@ window.__ModuleLoader__.load({
           } else {
             const titleEl = doc.createElement('div');
             titleEl.className = 'dtr-pop-title';
-            titleEl.textContent =
-              cleanPromptSnippet(node.item.prompt) ||
-              strings.turnFallback(node.item.turn);
+            renderPreviewMarkdown(titleEl, node.item.prompt?.trim() || strings.turnFallback(node.item.turn));
             pop.appendChild(titleEl);
 
-            const responseText = cleanPromptSnippet(node.item.response);
+            const responseText = node.item.response?.trim();
             if (responseText) {
               const bodyEl = doc.createElement('div');
               bodyEl.className = 'dtr-pop-body';
-              bodyEl.textContent = responseText;
+              renderPreviewMarkdown(bodyEl, responseText);
               pop.appendChild(bodyEl);
             }
 
@@ -2411,21 +2407,20 @@ window.__ModuleLoader__.load({
           const strings = getStrings(currentLocale);
           frame.setAttribute('aria-label', strings.railLabel);
 
-          const nodes = groupTurnsIntoRailNodes(expandedItems, turnTimes, settings);
-          currentNodes = nodes;
-
           const activeNavKey = resolveActiveNavKey(
             expandedItems,
             state.activeTurn,
             chatRoot ?? findChatRootForAnchor(frame),
           );
+          const nodes = groupTurnsIntoRailNodes(expandedItems, turnTimes, settings, activeNavKey);
+          currentNodes = nodes;
           currentActiveNavKey = activeNavKey;
           const busyTurn = state.busyTurn;
 
           const sig = `${currentLocale}|${activeNavKey ?? ''}|${busyTurn ?? ''}|${nodes
             .map((n) =>
               n.kind === 'day'
-                ? `D:${n.id}:${n.pillHeight}:${n.turns.length}:${n.startTime ?? ''}:${n.endTime ?? ''}`
+                ? `D:${n.id}:${n.turns.length}:${n.startTime ?? ''}:${n.endTime ?? ''}`
                 : `T:${n.id}:${n.item.anchor?.kind ?? ''}:${n.time ?? ''}:${n.item.prompt ?? ''}:${n.item.response ?? ''}`,
             )
             .join(',')}`;
@@ -2466,7 +2461,6 @@ window.__ModuleLoader__.load({
               ]
                 .filter(Boolean)
                 .join(' ');
-              glyph.style.height = `${node.pillHeight}px`;
 
               const dayLabel = isValidTimeMs(node.dateMs)
                 ? formatDayLabel(node.dateMs, currentLocale, nowFn())
@@ -2535,12 +2529,12 @@ window.__ModuleLoader__.load({
 
           if (activeBtn && activeNavKey !== lastActiveNavKey && !pointerInside) {
             lastActiveNavKey = activeNavKey;
-            if (typeof activeBtn.scrollIntoView === 'function') {
-              try {
-                activeBtn.scrollIntoView({ block: 'nearest' });
-              } catch {
-                // Ignore scrollIntoView errors.
-              }
+            const top = activeBtn.offsetTop;
+            const bottom = top + activeBtn.offsetHeight;
+            if (top < scroller.scrollTop) {
+              scroller.scrollTop = top;
+            } else if (bottom > scroller.scrollTop + scroller.clientHeight) {
+              scroller.scrollTop = bottom - scroller.clientHeight;
             }
           }
 
@@ -2872,7 +2866,6 @@ window.__ModuleLoader__.load({
       formatDaySubtitle,
       formatFullDateTime,
       pickGroupTitle,
-      computePillHeight,
       groupTurnsIntoRailNodes,
       createTurnTimeCache,
       extractTurnTimesFromEvents,

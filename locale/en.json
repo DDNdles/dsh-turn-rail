@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Turn Rail",
-    "description": "Native-styled side timeline for long DSH conversations: keeps DSH's right-aligned horizontal ticks and automatically merges busy days into vertically thickened bars with interactive turn popovers",
+    "description": "Side timeline with equal-height day pills, automatic expansion around the active prompt, and Markdown previews on hover",
     "detail": "docs/DETAIL.md"
   }
 }

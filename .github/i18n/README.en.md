@@ -10,6 +10,8 @@
   <a href="../../package.json"><img alt="DSH 0.2.x" src="https://img.shields.io/badge/dsh-0.2.x-3A7BE0?style=flat-square&labelColor=24292F" /></a>
   <a href="../../client.js"><img alt="Pure Client UI" src="https://img.shields.io/badge/surface-client_UI-3A7BE0?style=flat-square&labelColor=24292F" /></a>
   <a href="../../package.json"><img alt="Zero Dependencies" src="https://img.shields.io/badge/dependencies-0-3A7BE0?style=flat-square&labelColor=24292F" /></a>
+  <a href="https://www.npmjs.com/package/@ddnoodles/dsh-turn-rail"><img alt="npm" src="https://img.shields.io/npm/v/@ddnoodles/dsh-turn-rail?style=flat-square&labelColor=24292F&color=3A7BE0&logo=npm&logoColor=white" /></a>
+  <a href="https://github.com/DDNdles/dsh-turn-rail/releases"><img alt="Release" src="https://img.shields.io/github/v/release/DDNdles/dsh-turn-rail?style=flat-square&labelColor=24292F&color=3A7BE0&label=release" /></a>
 </p>
 <p>
   <img alt="DeepSeek Harness" src="../assets/logo-dsh.png" width="22" height="22" align="absmiddle" />
@@ -61,6 +63,16 @@ A **day-grouped conversation rail** for **DeepSeek Harness (DSH)**. Individual p
 
 ### Install
 
+Published on npm as [`@ddnoodles/dsh-turn-rail`](https://www.npmjs.com/package/@ddnoodles/dsh-turn-rail). Install directly from npm:
+
+```bash
+# CLI / Web profile
+dsh plugin --profile web add @ddnoodles/dsh-turn-rail
+
+# Desktop profile (after closing Desktop)
+dsh plugin --profile desktop add @ddnoodles/dsh-turn-rail
+```
+
 Download a published version from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or build the `0.1.10` archive from source.
 
 ```bash
@@ -73,7 +85,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Option 1: CLI / Web profile**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.10.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/ddnoodles-dsh-turn-rail-0.1.11.tgz
 ```
 
 **Option 2: Desktop client**
@@ -81,7 +93,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.10.tgz
 Open **Settings → Plugins → Install from file** and pick the `.tgz` archive, or run the bundled CLI after closing Desktop:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.10.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\ddnoodles-dsh-turn-rail-0.1.11.tgz"
 ```
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />

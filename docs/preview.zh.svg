@@ -90,11 +90,11 @@
     <rect x="595" y="70" width="6" height="18" rx="3"/>
     <rect x="595" y="95" width="6" height="18" rx="3"/>
     <rect x="595" y="120" width="6" height="18" rx="3" fill="#9AA0A6"/>
-    <circle cx="598" cy="150" r="4.5"/>
-    <circle cx="598" cy="167" r="4.5" fill="#737373"/>
-    <circle cx="598" cy="184" r="4.5"/>
-    <rect x="595" y="196" width="6" height="18" rx="3"/>
-    <rect x="595" y="221" width="6" height="18" rx="3"/>
+    <circle cx="598" cy="148" r="3"/>
+    <circle cx="598" cy="160" r="3" fill="#737373"/>
+    <circle cx="598" cy="172" r="3"/>
+    <rect x="595" y="182" width="6" height="18" rx="3"/>
+    <rect x="595" y="207" width="6" height="18" rx="3"/>
   </g>
 
   <defs>

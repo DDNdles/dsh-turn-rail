@@ -1518,7 +1518,7 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-dot {
-  height: 17px;
+  height: 12px;
 }
 
 .dtr-pill {
@@ -1533,8 +1533,8 @@ window.__ModuleLoader__.load({
 }
 
 .dtr-dot .dtr-glyph {
-  width: 9px;
-  height: 9px;
+  width: 6px;
+  height: 6px;
 }
 
 .dtr-pill .dtr-glyph {

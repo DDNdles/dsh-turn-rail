@@ -1527,7 +1527,6 @@ window.__ModuleLoader__.load({
 
 .dtr-glyph {
   display: block;
-  border-radius: 999px;
   background: var(--dsw-alias-border-l4, rgba(128, 128, 128, 0.35));
   transition: background-color 140ms ease, opacity 140ms ease;
 }
@@ -1535,11 +1534,13 @@ window.__ModuleLoader__.load({
 .dtr-dot .dtr-glyph {
   width: 6px;
   height: 6px;
+  mask-image: radial-gradient(circle closest-side, #000 82%, transparent 100%);
 }
 
 .dtr-pill .dtr-glyph {
   width: 6px;
   height: 18px;
+  border-radius: 999px;
 }
 
 .dtr-unloaded .dtr-glyph {

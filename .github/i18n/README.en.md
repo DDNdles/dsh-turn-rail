@@ -61,7 +61,7 @@ A **day-grouped conversation rail** for **DeepSeek Harness (DSH)**. Individual p
 
 ### Install
 
-Download a published version from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or build the `0.1.8` archive from source.
+Download a published version from [Releases](https://github.com/DDNdles/dsh-turn-rail/releases), or build the `0.1.9` archive from source.
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Option 1: CLI / Web profile**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.8.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.9.tgz
 ```
 
 **Option 2: Desktop client**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.8.tgz
 Open **Settings → Plugins → Install from file** and pick the `.tgz` archive, or run the bundled CLI after closing Desktop:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.8.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.9.tgz"
 ```
 
 <img alt="03" src="../assets/route-03.svg" width="100%" />
@@ -90,7 +90,7 @@ Open **Settings → Plugins → Install from file** and pick the `.tgz` archive,
 
 | Feature | Surface | Behavior |
 | --- | --- | --- |
-| **Day Pills** | Chat right rail | Collapsed groups use `6 × 18px` vertical pills. Expanded prompts use aligned `6px` dots spaced `12px` center to center |
+| **Day Pills** | Chat right rail | Collapsed groups use `6 × 18px` vertical pills. Expanded prompts use aligned `6px` true circles spaced `12px` center to center |
 | **Interactive Day Popover** | Left of hovered bar | Displays a meaningful day headline (skipping bare slash commands like `/compact`), date & time range, turn count, and clickable `HH:MM` rows |
 | **Dot Previews** | Expanded group / short chats | Hover to see the prompt, a three-line response excerpt, the turn counter, and the timestamp. Prompt and response text support inline Markdown |
 | **Mid-Turn Steering Messages** | Long-running turns | Automatically indexes mid-turn `steering` inputs with segmented reply previews, per-message active highlighting, and direct scroll-to-message (even within a single-turn session) |

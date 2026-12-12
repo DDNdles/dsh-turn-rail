@@ -61,7 +61,7 @@
 
 ### 安装插件
 
-可从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载已发布版本，也可从源码打包 `0.1.8`。
+可从 [Releases](https://github.com/DDNdles/dsh-turn-rail/releases) 下载已发布版本，也可从源码打包 `0.1.9`。
 
 ```bash
 git clone https://github.com/DDNdles/dsh-turn-rail.git
@@ -73,7 +73,7 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **方式一：CLI / Web profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.8.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.9.tgz
 ```
 
 **方式二：Desktop 客户端安装**
@@ -81,7 +81,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.8.tgz
 在客户端 **设置 → 插件 → 从文件安装** 中选择 `.tgz` 包，或在客户端退出后使用内置 CLI 安装并重启：
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.8.tgz"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "$env:USERPROFILE\.dsh\plugin-cache\dsh-turn-rail-0.1.9.tgz"
 ```
 
 安装重启后即刻自动生效，**无需任何配置**：
@@ -94,7 +94,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-turn-rail-0.1.8.tgz
 
 | 界面 / 能力 | 位置 | 特性说明 |
 | --- | --- | --- |
-| **按天自动折叠** | 对话视图右侧时间轴 | 折叠组显示为 `6 × 18px` 竖向圆角条；展开提问显示为同轴的 `6px` 圆点，相邻圆点中心相距 `12px` |
+| **按天自动折叠** | 对话视图右侧时间轴 | 折叠组显示为 `6 × 18px` 竖向圆角条；展开提问使用同轴的 `6px` 正圆，相邻圆点中心相距 `12px` |
 | **当日交互式悬停卡片** | 宽条左侧浮层 | 展示当日代表性标题（自动跳过 `/compact` 等纯指令）、日期与起止时间段、轮次数及可滚动点击的 `HH:MM` 轮次列表 |
 | **圆点与详情卡** | 时间轴展开区 / 短对话 | 悬停可查看带行内 Markdown 的提问、3 行回复摘要、`83 / 84` 进度与完整日期时间 |
 | **中途插话完整收录** | 任意长任务运行中 | 自动识别中途插话（`steering` 消息），为其生成独立圆点、分段回复预览与精确点击定位（仅有一轮也可显示时间轴） |
